@@ -1,0 +1,34 @@
+总用量 12
+drwxr-xr-x. 2 root root   71 2月  25 13:46 .
+drwxr-xr-x. 3 root root  158 2月  25 13:32 ..
+-rw-r--r--. 1 root root  720 2月  26 15:16 admin1004.conf
+-rw-r--r--. 1 root root 1072 5月  30 2024 default.conf
+-rw-r--r--. 1 root root  480 3月   6 15:59 upload9888.conf
+===ADMIN===
+server {
+    listen       10004;
+    server_name  _;
+
+    # ✅ 代理后端 API（必须在 location / 前面）
+    location /api/ {
+        proxy_pass http://127.0.0.1:9000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location /admin/ {
+        proxy_pass http://127.0.0.1:9000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    # ✅ Vue SPA 静态文件（加 try_files 支持前端路由刷新）
+    location / {
+        root   /opt/admin;
+        index  index.html;
+        try_files $uri $uri/ /index.html;
+    }
+
+    error_log  /var/log/nginx/admin_error.log;
+    access_log /var/log/nginx/admin_access.log;
+}

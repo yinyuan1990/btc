@@ -1,0 +1,190 @@
+/* 强制输入框为浅黑色背景 */
+.dark-input-force {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border: 1px solid #2d3748 !important;
+  color: #e5e7eb !important;
+  width: 100%;
+  height: 48px;
+  font-size: 14px;
+  border-radius: 8px;
+  padding: 0 12px;
+  outline: none;
+}
+
+.dark-input-force:focus {
+  border-color: #5b6eef !important;
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+}
+
+.dark-input-force:hover {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+}
+
+.dark-input-force:-webkit-autofill,
+.dark-input-force:-webkit-autofill:hover,
+.dark-input-force:-webkit-autofill:focus,
+.dark-input-force:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 30px #141b2d inset !important;
+  -webkit-text-fill-color: #e5e7eb !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.dark-input-force::placeholder {
+  color: #6b7280 !important;
+}
+
+/* 关键修复：针对 ant-input-affix-wrapper 类 */
+span.ant-input-affix-wrapper.dark-input-force,
+span.ant-input-affix-wrapper.ant-input-outlined {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border: 1px solid #2d3748 !important;
+}
+
+span.ant-input-affix-wrapper.dark-input-force:hover,
+span.ant-input-affix-wrapper.ant-input-outlined:hover {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border-color: #2d3748 !important;
+}
+
+span.ant-input-affix-wrapper.dark-input-force:focus,
+span.ant-input-affix-wrapper.dark-input-force.ant-input-affix-wrapper-focused,
+span.ant-input-affix-wrapper.ant-input-outlined:focus,
+span.ant-input-affix-wrapper.ant-input-outlined.ant-input-affix-wrapper-focused {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border-color: #5b6eef !important;
+  box-shadow: none !important;
+}
+
+/* 修复 Input.Password 组件 */
+.dark-input-force.ant-input-password,
+.dark-input-force.ant-input-affix-wrapper {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border: 1px solid #2d3748 !important;
+}
+
+.dark-input-force.ant-input-password:hover,
+.dark-input-force.ant-input-affix-wrapper:hover {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border-color: #2d3748 !important;
+}
+
+.dark-input-force.ant-input-password:focus,
+.dark-input-force.ant-input-password-focused,
+.dark-input-force.ant-input-affix-wrapper:focus,
+.dark-input-force.ant-input-affix-wrapper-focused {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border-color: #5b6eef !important;
+  box-shadow: none !important;
+}
+
+/* 修复内部 input 元素 */
+.dark-input-force input.ant-input,
+.dark-input-force .ant-input,
+span.ant-input-affix-wrapper input.ant-input {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  color: #e5e7eb !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.dark-input-force input.ant-input:focus,
+.dark-input-force .ant-input:focus {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  box-shadow: none !important;
+}
+
+.dark-input-force input.ant-input:hover,
+.dark-input-force .ant-input:hover {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+}
+
+/* 修复 Input.Password 的眼睛图标颜色 */
+.dark-input-force .ant-input-password-icon,
+.dark-input-force .ant-input-suffix {
+  color: #6b7280 !important;
+}
+
+.dark-input-force .ant-input-password-icon:hover,
+.dark-input-force .ant-input-suffix:hover {
+  color: #e5e7eb !important;
+}
+
+
+/* 终极修复：强制覆盖所有Input.Password的样式 */
+
+/* 覆盖所有ant-input-affix-wrapper - 使用更高优先级 */
+span.ant-input-affix-wrapper.ant-input-password.ant-input-outlined,
+span.ant-input-affix-wrapper.ant-input-password,
+.ant-input-affix-wrapper.ant-input-password {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border: 1px solid #2d3748 !important;
+}
+
+span.ant-input-affix-wrapper.ant-input-password.ant-input-outlined:hover,
+span.ant-input-affix-wrapper.ant-input-password:hover,
+.ant-input-affix-wrapper.ant-input-password:hover {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border-color: #2d3748 !important;
+}
+
+span.ant-input-affix-wrapper.ant-input-password.ant-input-outlined:focus,
+span.ant-input-affix-wrapper.ant-input-password.ant-input-outlined.ant-input-affix-wrapper-focused,
+span.ant-input-affix-wrapper.ant-input-password:focus,
+span.ant-input-affix-wrapper.ant-input-password.ant-input-affix-wrapper-focused,
+.ant-input-affix-wrapper.ant-input-password:focus,
+.ant-input-affix-wrapper.ant-input-password.ant-input-affix-wrapper-focused {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border-color: #5b6eef !important;
+  box-shadow: none !important;
+}
+
+/* 覆盖内部input */
+span.ant-input-affix-wrapper.ant-input-password input,
+.ant-input-affix-wrapper.ant-input-password input {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  color: #e5e7eb !important;
+}
+
+/* 覆盖所有带css-dev-only类的元素 - 更强的选择器 */
+span[class*="css-dev-only"][class*="ant-input-affix-wrapper"],
+[class*="css-dev-only"][class*="ant-input-affix-wrapper"] {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border: 1px solid #2d3748 !important;
+}
+
+span[class*="css-dev-only"][class*="ant-input-affix-wrapper"] input,
+[class*="css-dev-only"][class*="ant-input-affix-wrapper"] input {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  color: #e5e7eb !important;
+}
+
+/* 针对你截图中的具体类名 */
+span.ant-input-affix-wrapper.css-dev-only-do-not-override-p451sk {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  border: 1px solid #2d3748 !important;
+}
+
+span.ant-input-affix-wrapper.css-dev-only-do-not-override-p451sk input {
+  background: #141b2d !important;
+  background-color: #141b2d !important;
+  color: #e5e7eb !important;
+}

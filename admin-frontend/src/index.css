@@ -1,0 +1,189 @@
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  /* 提升默认字体颜色对比度，解决"字体太淡看不清"问题 */
+  color: rgba(0, 0, 0, 0.88);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
+  background: #f5f5f5;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+#root {
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* 统一提升表格/表单/弹窗内的文字对比度 */
+body,
+.ant-typography,
+.ant-table,
+.ant-form,
+.ant-modal,
+.ant-descriptions,
+.ant-card {
+  color: rgba(0, 0, 0, 0.88);
+}
+
+/*
+ * 注意：以前此处有 .ant-input { color: #ffffff !important }
+ * 导致所有输入框包括 Modal 中的文字都变白色，看上去像"输入框里什么都没有"。
+ * 现已移除。Modal / 表单里的输入框使用 AntD 默认的深色文字。
+ */
+
+/* 确保 Modal 内的输入文字为深色（防止被其他主题变量覆盖） */
+.ant-modal .ant-input,
+.ant-modal .ant-input-affix-wrapper input,
+.ant-modal textarea.ant-input,
+.ant-modal .ant-input-number-input,
+.ant-modal .ant-select-selection-item,
+.ant-modal .ant-input-textarea textarea,
+.ant-modal .ant-radio-wrapper,
+.ant-modal .ant-input-textarea-show-count::after {
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+.ant-modal .ant-input::placeholder,
+.ant-modal .ant-input-affix-wrapper input::placeholder,
+.ant-modal textarea.ant-input::placeholder,
+.ant-modal .ant-input-textarea textarea::placeholder {
+  color: rgba(0, 0, 0, 0.35) !important;
+}
+
+.ant-modal .ant-modal-content {
+  background: #fff !important;
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+.ant-modal .ant-modal-header {
+  background: #fff !important;
+}
+
+.ant-modal .ant-modal-title {
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+.ant-modal p,
+.ant-modal strong,
+.ant-modal span,
+.ant-modal label,
+.ant-modal .ant-radio-wrapper span {
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+/* Modal.confirm / Modal.info 弹窗（非 <Modal> 组件的命令式调用） */
+.ant-modal-confirm .ant-modal-confirm-title,
+.ant-modal-confirm .ant-modal-confirm-content,
+.ant-modal-confirm p,
+.ant-modal-confirm span,
+.ant-modal-confirm .ant-typography {
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+.ant-modal-confirm .ant-modal-confirm-body .ant-modal-confirm-content {
+  color: rgba(0, 0, 0, 0.65) !important;
+}
+
+/* 所有弹窗内的输入框（Input / TextArea / Select）强制白底深色字 */
+.ant-modal input,
+.ant-modal textarea,
+.ant-modal .ant-select-selector {
+  background-color: #fff !important;
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+/* 全局 placeholder 样式 —— 确保所有搜索框的提示文字清晰可见 */
+input::placeholder,
+textarea::placeholder,
+.ant-input::placeholder,
+.ant-input-affix-wrapper input::placeholder,
+.ant-input-number-input::placeholder,
+.ant-picker-input input::placeholder {
+  color: #999 !important;
+  opacity: 1 !important;
+}
+
+.ant-select-selection-placeholder {
+  color: #999 !important;
+  opacity: 1 !important;
+}
+
+/* 确保页面中（非弹窗）的输入框也是白底深色字 */
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-input-affix-wrapper input,
+.ant-input-number,
+.ant-input-number-input,
+.ant-select-selector,
+.ant-picker {
+  color: rgba(0, 0, 0, 0.88) !important;
+  background-color: #fff !important;
+}
+
+/* Select 下拉框文字 */
+.ant-select-selection-item {
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+/* 搜索框前缀图标颜色 */
+.ant-input-prefix {
+  color: #999 !important;
+}
+
+/* macOS 默认隐藏滚动条，强制始终显示 Table 横向滚动条 */
+.ant-table-body,
+.ant-table-content,
+.ant-table-container,
+[class*="ant-table-body"],
+[class*="ant-table-content"] {
+  overflow: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(0, 0, 0, 0.3) rgba(0, 0, 0, 0.06) !important;
+}
+.ant-table-body::-webkit-scrollbar,
+.ant-table-content::-webkit-scrollbar,
+.ant-table-container::-webkit-scrollbar,
+[class*="ant-table-body"]::-webkit-scrollbar,
+[class*="ant-table-content"]::-webkit-scrollbar {
+  width: 10px !important;
+  height: 10px !important;
+  display: block !important;
+}
+.ant-table-body::-webkit-scrollbar-thumb,
+.ant-table-content::-webkit-scrollbar-thumb,
+.ant-table-container::-webkit-scrollbar-thumb,
+[class*="ant-table-body"]::-webkit-scrollbar-thumb,
+[class*="ant-table-content"]::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.3) !important;
+  border-radius: 5px !important;
+  min-height: 30px !important;
+}
+.ant-table-body::-webkit-scrollbar-thumb:hover,
+.ant-table-content::-webkit-scrollbar-thumb:hover,
+.ant-table-container::-webkit-scrollbar-thumb:hover,
+[class*="ant-table-body"]::-webkit-scrollbar-thumb:hover,
+[class*="ant-table-content"]::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.5) !important;
+}
+.ant-table-body::-webkit-scrollbar-track,
+.ant-table-content::-webkit-scrollbar-track,
+.ant-table-container::-webkit-scrollbar-track,
+[class*="ant-table-body"]::-webkit-scrollbar-track,
+[class*="ant-table-content"]::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.06) !important;
+  border-radius: 5px !important;
+}

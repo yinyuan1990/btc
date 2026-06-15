@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>测试客服图片上传</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        .test-section h2 {
+            margin-top: 0;
+            color: #333;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        pre {
+            background-color: #f4f4f4;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+        .success {
+            color: green;
+        }
+        .error {
+            color: red;
+        }
+        img {
+            max-width: 100%;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>测试客服图片上传功能</h1>
+
+    <!-- 测试1：直接上传到独立端点 -->
+    <div class="test-section">
+        <h2>测试1：上传到独立端点 (api_upload_image.php)</h2>
+        <input type="file" id="imageInput1" accept="image/*">
+        <button onclick="testDirectUpload()">上传</button>
+        <div id="result1"></div>
+        <div id="preview1"></div>
+    </div>
+
+    <!-- 测试2：模拟前端上传流程 -->
+    <div class="test-section">
+        <h2>测试2：模拟前端上传流程</h2>
+        <input type="file" id="imageInput2" accept="image/*">
+        <button onclick="testFrontendUpload()">上传</button>
+        <div id="result2"></div>
+        <div id="preview2"></div>
+    </div>
+
+    <!-- 测试3：检查存储目录 -->
+    <div class="test-section">
+        <h2>测试3：检查配置</h2>
+        <button onclick="checkConfig()">检查配置</button>
+        <div id="result3"></div>
+    </div>
+
+    <script>
+        // 测试1：直接上传
+        async function testDirectUpload() {
+            const fileInput = document.getElementById('imageInput1');
+            const resultEl = document.getElementById('result1');
+            const previewEl = document.getElementById('preview1');
+            
+            if (!fileInput.files || !fileInput.files[0]) {
+                resultEl.innerHTML = '<p class="error">请选择图片</p>';
+                return;
+            }
+            
+            const file = fileInput.files[0];
+            resultEl.innerHTML = '<p>上传中...</p>';
+            
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            try {
+                console.log('开始上传到:', '/api_upload_image.php');
+                const response = await fetch('/api_upload_image.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                console.log('响应状态:', response.status);
+                const data = await response.json();
+                console.log('响应数据:', data);
+                
+                resultEl.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                
+                if (data.code === 0) {
+                    resultEl.innerHTML += '<p class="success">✅ 上传成功！</p>';
+                    previewEl.innerHTML = '<img src="' + data.data.url + '" alt="上传的图片">';
+                } else {
+                    resultEl.innerHTML += '<p class="error">❌ 上传失败：' + data.message + '</p>';
+                }
+            } catch (error) {
+                console.error('上传错误:', error);
+                resultEl.innerHTML = '<p class="error">❌ 错误: ' + error.message + '</p>';
+            }
+        }
+
+        // 测试2：模拟前端上传流程
+        async function testFrontendUpload() {
+            const fileInput = document.getElementById('imageInput2');
+            const resultEl = document.getElementById('result2');
+            const previewEl = document.getElementById('preview2');
+            
+            if (!fileInput.files || !fileInput.files[0]) {
+                resultEl.innerHTML = '<p class="error">请选择图片</p>';
+                return;
+            }
+            
+            const file = fileInput.files[0];
+            
+            // 验证文件类型
+            if (!file.type.startsWith('image/')) {
+                resultEl.innerHTML = '<p class="error">❌ 请选择图片文件</p>';
+                return;
+            }
+
+            // 验证文件大小（最大5MB）
+            if (file.size > 5 * 1024 * 1024) {
+                resultEl.innerHTML = '<p class="error">❌ 图片大小不能超过5MB</p>';
+                return;
+            }
+
+            resultEl.innerHTML = '<p>上传中...</p>';
+            
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            try {
+                // 使用完整URL
+                const uploadUrl = 'http://localhost:8000/api_upload_image.php';
+                console.log('开始上传到:', uploadUrl);
+                
+                const response = await fetch(uploadUrl, {
+                    method: 'POST',
+                    body: formData,
+                });
+                
+                console.log('响应状态:', response.status);
+                const data = await response.json();
+                console.log('响应数据:', data);
+                
+                if (data.code === 0) {
+                    resultEl.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                    resultEl.innerHTML += '<p class="success">✅ 上传成功！图片URL: ' + data.data.url + '</p>';
+                    previewEl.innerHTML = '<img src="' + data.data.url + '" alt="上传的图片">';
+                    
+                    // 模拟发送消息
+                    console.log('模拟发送消息，图片URL:', data.data.url);
+                } else {
+                    resultEl.innerHTML = '<p class="error">❌ 上传失败：' + data.message + '</p>';
+                }
+            } catch (error) {
+                console.error('上传错误:', error);
+                resultEl.innerHTML = '<p class="error">❌ 错误: ' + error.message + '</p>';
+            }
+        }
+
+        // 测试3：检查配置
+        async function checkConfig() {
+            const resultEl = document.getElementById('result3');
+            resultEl.innerHTML = '<p>检查中...</p>';
+            
+            let html = '<h3>配置信息：</h3>';
+            html += '<ul>';
+            html += '<li>上传端点: /api_upload_image.php</li>';
+            html += '<li>完整URL: http://localhost:8000/api_upload_image.php</li>';
+            html += '<li>存储目录: storage/app/public/chat/</li>';
+            html += '<li>访问URL: http://localhost:8000/storage/chat/文件名</li>';
+            html += '</ul>';
+            
+            // 测试端点是否可访问
+            try {
+                const response = await fetch('/api_upload_image.php', {
+                    method: 'POST',
+                    body: new FormData() // 空表单
+                });
+                
+                if (response.status === 400) {
+                    html += '<p class="success">✅ 上传端点可访问（返回400是正常的，因为没有发送图片）</p>';
+                } else {
+                    html += '<p class="error">⚠️ 上传端点返回状态: ' + response.status + '</p>';
+                }
+            } catch (error) {
+                html += '<p class="error">❌ 上传端点不可访问: ' + error.message + '</p>';
+            }
+            
+            resultEl.innerHTML = html;
+        }
+
+        // 页面加载时自动检查配置
+        window.onload = function() {
+            checkConfig();
+        };
+    </script>
+</body>
+</html>

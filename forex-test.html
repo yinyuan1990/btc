@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>外汇平台模拟器 - OXPAY联调测试</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; }
+.header { background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%); color: #fff; padding: 20px 32px; display: flex; justify-content: space-between; align-items: center; }
+.header h1 { font-size: 22px; font-weight: 600; }
+.header .badge { background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 12px; font-size: 13px; }
+.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); padding: 24px; margin-bottom: 20px; }
+.card h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e8e8e8; color: #1a73e8; }
+.form-row { display: flex; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+.form-group { flex: 1; min-width: 200px; }
+.form-group label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; font-weight: 500; }
+.form-group input, .form-group select { width: 100%; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; transition: border-color 0.2s; }
+.form-group input:focus, .form-group select:focus { border-color: #1a73e8; outline: none; box-shadow: 0 0 0 2px rgba(26,115,232,0.1); }
+.btn { padding: 8px 20px; border: none; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+.btn-primary { background: #1a73e8; color: #fff; }
+.btn-primary:hover { background: #1557b0; }
+.btn-success { background: #52c41a; color: #fff; }
+.btn-success:hover { background: #3ba00e; }
+.btn-danger { background: #ff4d4f; color: #fff; }
+.btn-danger:hover { background: #d9363e; }
+.btn-outline { background: transparent; border: 1px solid #d9d9d9; color: #333; }
+.btn-outline:hover { border-color: #1a73e8; color: #1a73e8; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.log-area { background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; font-family: 'Fira Code', 'Consolas', monospace; font-size: 13px; max-height: 400px; overflow-y: auto; line-height: 1.6; }
+.log-time { color: #6a9955; }
+.log-info { color: #569cd6; }
+.log-error { color: #f44747; }
+.log-success { color: #4ec9b0; }
+.log-warn { color: #ce9178; }
+.status-tag { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 500; }
+.status-0 { background: #fff7e6; color: #d48806; }
+.status-1 { background: #e6f7ff; color: #1890ff; }
+.status-2 { background: #f6ffed; color: #52c41a; }
+.status-3 { background: #f6ffed; color: #389e0d; }
+.status-4 { background: #fff2f0; color: #ff4d4f; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+.payment-card { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 8px; padding: 12px; margin: 8px 0; }
+.payment-card .type { font-weight: 600; color: #1a73e8; margin-bottom: 4px; }
+.payment-card .info { font-size: 13px; color: #666; line-height: 1.8; }
+table { width: 100%; border-collapse: collapse; }
+table th, table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+table th { background: #fafafa; font-weight: 600; color: #666; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>外汇平台模拟器</h1>
+  <span class="badge">OXPAY OTC 联调测试</span>
+</div>
+
+<div class="container">
+  <!-- 测试流程指引 -->
+  <div class="card" style="background: linear-gradient(135deg, #e6f7ff 0%, #f0f5ff 100%); border: 1px solid #91d5ff;">
+    <h2 style="color:#0050b3; border-color:#91d5ff;">📋 测试流程（请按顺序操作）</h2>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+      <div>
+        <h3 style="font-size:14px; color:#1a73e8; margin-bottom:8px;">买U场景（会员充值）</h3>
+        <ol style="font-size:13px; color:#333; line-height:2; padding-left:20px;">
+          <li><strong>前提</strong>：承兑商已入驻 + 有卖U挂单</li>
+          <li>下方填写 API 配置 → 点「测试连接」</li>
+          <li>在「2A. 会员买U」填金额 → 点「创建买U订单」</li>
+          <li>看到承兑商收款信息 → 点「确认已付款」</li>
+          <li>后台管理 → 该订单 → 「强制放币」</li>
+          <li>点「查询状态」确认已完成 ✅</li>
+        </ol>
+      </div>
+      <div>
+        <h3 style="font-size:14px; color:#ff4d4f; margin-bottom:8px;">卖U场景（会员出金）⭐ 需先充值外汇池</h3>
+        <ol style="font-size:13px; color:#333; line-height:2; padding-left:20px;">
+          <li><strong>前提</strong>：承兑商有买U挂单</li>
+          <li><strong style="color:#ff4d4f;">先往外汇池地址转 USDT + TRX</strong></li>
+          <li><strong style="color:#ff4d4f;">后台「外汇平台管理」→ 点「充值」→ 输入金额</strong></li>
+          <li>在「2B. 会员卖U」填金额 → 点「创建卖U订单」</li>
+          <li>后台管理 → 该订单 → 承兑商付法币 → 放币</li>
+          <li>点「查询状态」确认已完成 ✅</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- 配置区 -->
+  <div class="card">
+    <h2>1. API 配置</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>API 地址</label>
+        <input type="text" id="apiBase" value="https://longlinks.io" placeholder="https://longlinks.io">
+      </div>
+      <div class="form-group">
+        <label>AppID</label>
+        <input type="text" id="appId" value="FX2AD8E32A053204CA" placeholder="在后台「外汇平台管理」中获取">
+      </div>
+      <div class="form-group">
+        <label>Secret</label>
+        <input type="password" id="appSecret" value="86375232025b5ef8ace19d104fe8702705de298dfabf9e40a0f3d2aff49901bb" placeholder="创建平台时获取的密钥">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="testConnection()">测试连接</button>
+      <button class="btn btn-outline" onclick="saveConfig()">保存到本地</button>
+      <button class="btn btn-outline" onclick="loadConfig()">加载配置</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- 买U -->
+    <div class="card">
+      <h2>2A. 会员买U（充值）</h2>
+      <p style="font-size:13px; color:#888; margin-bottom:12px;">会员法币→承兑商，承兑商USDT→外汇平台钱包</p>
+      <div class="form-row">
+        <div class="form-group">
+          <label>USDT数量</label>
+          <input type="number" id="buyAmount" value="100" min="1" step="1">
+        </div>
+        <div class="form-group">
+          <label>支付方式</label>
+          <select id="buyPayMethod">
+            <option value="bank">银行卡</option>
+            <option value="alipay">支付宝</option>
+            <option value="wechat">微信</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:12px">
+        <label>付款人姓名（对账用）</label>
+        <input type="text" id="buyBuyerName" value="李明" placeholder="会员付款时的真实姓名">
+      </div>
+      <div class="form-group" style="margin-bottom:12px">
+        <label>外汇平台订单号</label>
+        <input type="text" id="buyForexOrderId" value="" placeholder="自动生成">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="createBuyOrder()">创建买U订单</button>
+      </div>
+    </div>
+
+    <!-- 卖U -->
+    <div class="card">
+      <h2>2B. 会员卖U（出金）</h2>
+      <p style="font-size:13px; color:#888; margin-bottom:12px;">外汇平台USDT→合约外汇池→锁定→承兑商法币付给会员→释放给承兑商</p>
+      <div class="form-row">
+        <div class="form-group">
+          <label>USDT数量</label>
+          <input type="number" id="sellAmount" value="100" min="1" step="1">
+        </div>
+        <div class="form-group">
+          <label>收款方式</label>
+          <select id="sellPayMethod">
+            <option value="bank">银行卡</option>
+            <option value="alipay">支付宝</option>
+            <option value="wechat">微信</option>
+          </select>
+        </div>
+      </div>
+      <div style="background:#f0f8ff; border:1px solid #b8daff; border-radius:6px; padding:12px; margin-bottom:12px;">
+        <strong style="font-size:13px; color:#004085;">会员收款信息（承兑商付款到此账户）</strong>
+        <div class="form-row" style="margin-top:8px;">
+          <div class="form-group">
+            <label>收款人姓名</label>
+            <input type="text" id="sellSellerName" value="张三" placeholder="收款人姓名">
+          </div>
+          <div class="form-group">
+            <label>收款账号</label>
+            <input type="text" id="sellSellerAccount" value="6222021234567890" placeholder="银行卡号/支付宝/微信号">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>开户行（银行卡必填）</label>
+            <input type="text" id="sellSellerBank" value="中国建设银行" placeholder="开户行名称">
+          </div>
+          <div class="form-group">
+            <label>收款二维码URL（可选）</label>
+            <input type="text" id="sellSellerQrCode" value="" placeholder="https://...">
+          </div>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:12px">
+        <label>外汇平台订单号</label>
+        <input type="text" id="sellForexOrderId" value="" placeholder="自动生成">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="createSellOrder()">创建卖U订单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 订单操作 -->
+  <div class="card">
+    <h2>3. 订单操作</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>外汇订单号</label>
+        <input type="text" id="opForexOrderId" placeholder="输入或点击上方按钮自动填入">
+      </div>
+      <div class="form-group">
+        <label>付款凭证URL（选填）</label>
+        <input type="text" id="paymentProofUrl" placeholder="转账截图的图片链接">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="queryOrder()">查询状态</button>
+      <button class="btn btn-success" onclick="confirmPaid()">确认已付款</button>
+      <button class="btn btn-danger" onclick="cancelForexOrder()">取消订单</button>
+      <button class="btn btn-outline" onclick="getRate()">获取汇率</button>
+    </div>
+
+    <div id="orderDetail" style="margin-top:16px; display:none;">
+      <table>
+        <tbody id="orderTable"></tbody>
+      </table>
+    </div>
+
+    <!-- H5收银台链接 -->
+    <div id="cashierUrlArea" style="margin-top:16px; display:none;">
+      <div style="background:#e6f7ff; border:1px solid #91d5ff; border-radius:8px; padding:16px;">
+        <h3 style="font-size:14px; font-weight:600; margin-bottom:8px; color:#0050b3;">📱 H5收银台页面（发给会员）</h3>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="text" id="cashierUrlInput" readonly style="flex:1; min-width:200px; padding:8px; border:1px solid #91d5ff; border-radius:4px; font-size:13px; background:#fff;">
+          <button class="btn btn-primary" onclick="copyCashierUrl()" style="white-space:nowrap;">复制链接</button>
+          <button class="btn btn-outline" onclick="openCashierUrl()" style="white-space:nowrap;">新窗口打开</button>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn btn-success" onclick="openCashierPreview()" style="width:100%;">📱 预览H5收银台</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- H5预览iframe -->
+    <div id="cashierPreviewArea" style="margin-top:16px; display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h3 style="font-size:14px; font-weight:600;">H5收银台预览（手机端效果）</h3>
+        <button class="btn btn-outline" onclick="closeCashierPreview()" style="font-size:12px;">关闭预览</button>
+      </div>
+      <div style="display:flex; justify-content:center;">
+        <div style="width:375px; height:667px; border:2px solid #d9d9d9; border-radius:20px; overflow:hidden; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+          <iframe id="cashierIframe" style="width:100%; height:100%; border:none;"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <!-- 收款方式展示 -->
+    <div id="paymentMethodsArea" style="margin-top:16px; display:none;">
+      <h3 style="font-size:14px; font-weight:600; margin-bottom:8px;">承兑商收款方式</h3>
+      <div id="paymentMethods"></div>
+    </div>
+  </div>
+
+  <!-- 日志 -->
+  <div class="card">
+    <h2>4. 请求日志</h2>
+    <div class="btn-row" style="margin-bottom:12px;">
+      <button class="btn btn-outline" onclick="clearLog()">清空日志</button>
+    </div>
+    <div class="log-area" id="logArea">
+      <div><span class="log-time">[系统]</span> 外汇平台模拟器已就绪，请先配置 API 连接信息。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const statusMap = {0:'待匹配', 1:'已锁定', 2:'已付款', 3:'已完成', 4:'已取消', 5:'仲裁中'};
+const payTypeMap = {bank:'银行卡', alipay:'支付宝', wechat:'微信'};
+
+function genOrderId() {
+  return 'FX' + Date.now() + Math.random().toString(36).substr(2, 4).toUpperCase();
+}
+
+function log(type, msg) {
+  const area = document.getElementById('logArea');
+  const time = new Date().toLocaleTimeString();
+  const cls = type === 'error' ? 'log-error' : type === 'success' ? 'log-success' : type === 'warn' ? 'log-warn' : 'log-info';
+  area.innerHTML += `<div><span class="log-time">[${time}]</span> <span class="${cls}">${msg}</span></div>`;
+  area.scrollTop = area.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('logArea').innerHTML = '<div><span class="log-time">[系统]</span> 日志已清空</div>';
+}
+
+function makeSign(params, secret, timestamp) {
+  const sorted = Object.keys(params).sort();
+  const pairs = sorted.map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`);
+  const str = pairs.join('&') + secret + timestamp;
+  return md5(str);
+}
+
+// MD5 implementation (simple)
+function md5(string) {
+  function md5cycle(x, k) {
+    var a = x[0], b = x[1], c = x[2], d = x[3];
+    a = ff(a, b, c, d, k[0], 7, -680876936); d = ff(d, a, b, c, k[1], 12, -389564586);
+    c = ff(c, d, a, b, k[2], 17, 606105819); b = ff(b, c, d, a, k[3], 22, -1044525330);
+    a = ff(a, b, c, d, k[4], 7, -176418897); d = ff(d, a, b, c, k[5], 12, 1200080426);
+    c = ff(c, d, a, b, k[6], 17, -1473231341); b = ff(b, c, d, a, k[7], 22, -45705983);
+    a = ff(a, b, c, d, k[8], 7, 1770035416); d = ff(d, a, b, c, k[9], 12, -1958414417);
+    c = ff(c, d, a, b, k[10], 17, -42063); b = ff(b, c, d, a, k[11], 22, -1990404162);
+    a = ff(a, b, c, d, k[12], 7, 1804603682); d = ff(d, a, b, c, k[13], 12, -40341101);
+    c = ff(c, d, a, b, k[14], 17, -1502002290); b = ff(b, c, d, a, k[15], 22, 1236535329);
+    a = gg(a, b, c, d, k[1], 5, -165796510); d = gg(d, a, b, c, k[6], 9, -1069501632);
+    c = gg(c, d, a, b, k[11], 14, 643717713); b = gg(b, c, d, a, k[0], 20, -373897302);
+    a = gg(a, b, c, d, k[5], 5, -701558691); d = gg(d, a, b, c, k[10], 9, 38016083);
+    c = gg(c, d, a, b, k[15], 14, -660478335); b = gg(b, c, d, a, k[4], 20, -405537848);
+    a = gg(a, b, c, d, k[9], 5, 568446438); d = gg(d, a, b, c, k[14], 9, -1019803690);
+    c = gg(c, d, a, b, k[3], 14, -187363961); b = gg(b, c, d, a, k[8], 20, 1163531501);
+    a = gg(a, b, c, d, k[13], 5, -1444681467); d = gg(d, a, b, c, k[2], 9, -51403784);
+    c = gg(c, d, a, b, k[7], 14, 1735328473); b = gg(b, c, d, a, k[12], 20, -1926607734);
+    a = hh(a, b, c, d, k[5], 4, -378558); d = hh(d, a, b, c, k[8], 11, -2022574463);
+    c = hh(c, d, a, b, k[11], 16, 1839030562); b = hh(b, c, d, a, k[14], 23, -35309556);
+    a = hh(a, b, c, d, k[1], 4, -1530992060); d = hh(d, a, b, c, k[4], 11, 1272893353);
+    c = hh(c, d, a, b, k[7], 16, -155497632); b = hh(b, c, d, a, k[10], 23, -1094730640);
+    a = hh(a, b, c, d, k[13], 4, 681279174); d = hh(d, a, b, c, k[0], 11, -358537222);
+    c = hh(c, d, a, b, k[3], 16, -722521979); b = hh(b, c, d, a, k[6], 23, 76029189);
+    a = hh(a, b, c, d, k[9], 4, -640364487); d = hh(d, a, b, c, k[12], 11, -421815835);
+    c = hh(c, d, a, b, k[15], 16, 530742520); b = hh(b, c, d, a, k[2], 23, -995338651);
+    a = ii(a, b, c, d, k[0], 6, -198630844); d = ii(d, a, b, c, k[7], 10, 1126891415);
+    c = ii(c, d, a, b, k[14], 15, -1416354905); b = ii(b, c, d, a, k[5], 21, -57434055);
+    a = ii(a, b, c, d, k[12], 6, 1700485571); d = ii(d, a, b, c, k[3], 10, -1894986606);
+    c = ii(c, d, a, b, k[10], 15, -1051523); b = ii(b, c, d, a, k[1], 21, -2054922799);
+    a = ii(a, b, c, d, k[8], 6, 1873313359); d = ii(d, a, b, c, k[15], 10, -30611744);
+    c = ii(c, d, a, b, k[6], 15, -1560198380); b = ii(b, c, d, a, k[13], 21, 1309151649);
+    a = ii(a, b, c, d, k[4], 6, -145523070); d = ii(d, a, b, c, k[11], 10, -1120210379);
+    c = ii(c, d, a, b, k[2], 15, 718787259); b = ii(b, c, d, a, k[9], 21, -343485551);
+    x[0] = add32(a, x[0]); x[1] = add32(b, x[1]); x[2] = add32(c, x[2]); x[3] = add32(d, x[3]);
+  }
+  function cmn(q, a, b, x, s, t) { a = add32(add32(a, q), add32(x, t)); return add32((a << s) | (a >>> (32 - s)), b); }
+  function ff(a, b, c, d, x, s, t) { return cmn((b & c) | ((~b) & d), a, b, x, s, t); }
+  function gg(a, b, c, d, x, s, t) { return cmn((b & d) | (c & (~d)), a, b, x, s, t); }
+  function hh(a, b, c, d, x, s, t) { return cmn(b ^ c ^ d, a, b, x, s, t); }
+  function ii(a, b, c, d, x, s, t) { return cmn(c ^ (b | (~d)), a, b, x, s, t); }
+  function md51(s) {
+    var n = s.length, state = [1732584193, -271733879, -1732584194, 271733878], i;
+    for (i = 64; i <= n; i += 64) { md5cycle(state, md5blk(s.substring(i - 64, i))); }
+    s = s.substring(i - 64);
+    var tail = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    for (i = 0; i < s.length; i++) tail[i >> 2] |= s.charCodeAt(i) << ((i % 4) << 3);
+    tail[i >> 2] |= 0x80 << ((i % 4) << 3);
+    if (i > 55) { md5cycle(state, tail); tail = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]; }
+    tail[14] = n * 8;
+    md5cycle(state, tail);
+    return state;
+  }
+  function md5blk(s) {
+    var md5blks = [], i;
+    for (i = 0; i < 64; i += 4) { md5blks[i >> 2] = s.charCodeAt(i) + (s.charCodeAt(i + 1) << 8) + (s.charCodeAt(i + 2) << 16) + (s.charCodeAt(i + 3) << 24); }
+    return md5blks;
+  }
+  var hex_chr = '0123456789abcdef'.split('');
+  function rhex(n) { var s = '', j; for (j = 0; j < 4; j++) s += hex_chr[(n >> (j * 8 + 4)) & 0x0F] + hex_chr[(n >> (j * 8)) & 0x0F]; return s; }
+  function hex(x) { for (var i = 0; i < x.length; i++) x[i] = rhex(x[i]); return x.join(''); }
+  function add32(a, b) { return (a + b) & 0xFFFFFFFF; }
+  if (hex(md51('hello')) !== '5d41402abc4b2a76b9719d911017c592') {
+    add32 = function(x, y) { var lsw = (x & 0xFFFF) + (y & 0xFFFF), msw = (x >> 16) + (y >> 16) + (lsw >> 16); return (msw << 16) | (lsw & 0xFFFF); };
+  }
+  return hex(md51(string));
+}
+
+async function apiCall(method, path, params = {}) {
+  const base = document.getElementById('apiBase').value.replace(/\/$/, '');
+  const appId = document.getElementById('appId').value;
+  const secret = document.getElementById('appSecret').value;
+
+  if (!base || !appId || !secret) {
+    log('error', '请先填写 API 配置');
+    throw new Error('Missing config');
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  // 过滤掉 null/undefined 值，避免签名不一致
+  const cleaned = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== null && v !== undefined && v !== '') cleaned[k] = v;
+  }
+  const allParams = { ...cleaned, appid: appId, timestamp: timestamp };
+  const sign = makeSign(allParams, secret, timestamp);
+  allParams.sign = sign;
+
+  const url = base + path;
+  log('info', `${method.toUpperCase()} ${path}`);
+  log('info', `Params: ${JSON.stringify(params)}`);
+
+  let response;
+  if (method === 'GET') {
+    const qs = new URLSearchParams(allParams).toString();
+    response = await fetch(url + '?' + qs, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' },
+    });
+  } else {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(allParams),
+    });
+  }
+
+  const data = await response.json();
+  if (data.code === 0) {
+    log('success', `Response: ${JSON.stringify(data.data || data.message)}`);
+  } else {
+    log('error', `Error [${data.code}]: ${data.message}`);
+  }
+  return data;
+}
+
+async function testConnection() {
+  try {
+    const res = await apiCall('GET', '/api/forex/rate');
+    if (res.code === 0) {
+      log('success', `连接成功! 买价: ${res.data.buy_price} 卖价: ${res.data.sell_price}`);
+    }
+  } catch (e) {
+    log('error', '连接失败: ' + e.message);
+  }
+}
+
+async function getRate() {
+  try {
+    await apiCall('GET', '/api/forex/rate');
+  } catch (e) {
+    log('error', e.message);
+  }
+}
+
+async function createBuyOrder() {
+  const forexOrderId = genOrderId();
+  document.getElementById('buyForexOrderId').value = forexOrderId;
+
+  try {
+    const buyerName = document.getElementById('buyBuyerName').value.trim();
+    const buyParams = {
+      forex_order_id: forexOrderId,
+      usdt_amount: document.getElementById('buyAmount').value,
+      pay_method: document.getElementById('buyPayMethod').value,
+    };
+    if (buyerName) buyParams.buyer_name = buyerName;
+    const res = await apiCall('POST', '/api/forex/order/buy', buyParams);
+
+    if (res.code === 0) {
+      document.getElementById('opForexOrderId').value = forexOrderId;
+      log('success', `买单创建成功! 系统订单号: ${res.data.order_no}, CNY: ${res.data.cny_amount}`);
+      showOrderDetail(res.data);
+      if (res.data.payment_methods && res.data.payment_methods.length) {
+        showPaymentMethods(res.data.payment_methods);
+      }
+      if (res.data.cashier_url) {
+        showCashierUrl(res.data.cashier_url);
+        log('success', `H5收银台: ${res.data.cashier_url}`);
+        window.open(res.data.cashier_url, '_blank');
+      }
+    }
+  } catch (e) {
+    log('error', e.message);
+  }
+}
+
+async function createSellOrder() {
+  const forexOrderId = genOrderId();
+  document.getElementById('sellForexOrderId').value = forexOrderId;
+
+  try {
+    const res = await apiCall('POST', '/api/forex/order/sell', {
+      forex_order_id: forexOrderId,
+      usdt_amount: document.getElementById('sellAmount').value,
+      pay_method: document.getElementById('sellPayMethod').value,
+      seller_name: document.getElementById('sellSellerName').value,
+      seller_account: document.getElementById('sellSellerAccount').value,
+      seller_bank: document.getElementById('sellSellerBank').value || null,
+      seller_qr_code: document.getElementById('sellSellerQrCode').value || null,
+    });
+
+    if (res.code === 0) {
+      document.getElementById('opForexOrderId').value = forexOrderId;
+      log('success', `卖单创建成功! 系统订单号: ${res.data.order_no}, CNY: ${res.data.cny_amount}`);
+      showOrderDetail(res.data);
+      if (res.data.cashier_url) {
+        showCashierUrl(res.data.cashier_url);
+        log('success', `H5收银台: ${res.data.cashier_url}`);
+        window.open(res.data.cashier_url, '_blank');
+      }
+    }
+  } catch (e) {
+    log('error', e.message);
+  }
+}
+
+async function queryOrder() {
+  const fid = document.getElementById('opForexOrderId').value;
+  if (!fid) { log('warn', '请输入外汇订单号'); return; }
+
+  try {
+    const res = await apiCall('GET', '/api/forex/order/status', { forex_order_id: fid });
+    if (res.code === 0) {
+      showOrderDetail(res.data);
+      if (res.data.payment_methods && res.data.payment_methods.length) {
+        showPaymentMethods(res.data.payment_methods);
+      }
+    }
+  } catch (e) {
+    log('error', e.message);
+  }
+}
+
+async function confirmPaid() {
+  const fid = document.getElementById('opForexOrderId').value;
+  if (!fid) { log('warn', '请输入外汇订单号'); return; }
+
+  const params = { forex_order_id: fid };
+  const proof = document.getElementById('paymentProofUrl').value.trim();
+  if (proof) params.payment_proof = proof;
+
+  try {
+    const res = await apiCall('POST', '/api/forex/order/confirm-paid', params);
+    if (res.code === 0) {
+      log('success', '已确认付款' + (proof ? '（含凭证）' : '') + '，等待承兑商放币');
+    }
+  } catch (e) {
+    log('error', e.message);
+  }
+}
+
+async function cancelForexOrder() {
+  const fid = document.getElementById('opForexOrderId').value;
+  if (!fid) { log('warn', '请输入外汇订单号'); return; }
+
+  try {
+    const res = await apiCall('POST', '/api/forex/order/cancel', { forex_order_id: fid, reason: '模拟取消' });
+    if (res.code === 0) {
+      log('success', '订单已取消');
+    }
+  } catch (e) {
+    log('error', e.message);
+  }
+}
+
+function showOrderDetail(data) {
+  const area = document.getElementById('orderDetail');
+  const tbody = document.getElementById('orderTable');
+  area.style.display = 'block';
+
+  const statusClass = `status-${data.status}`;
+  const rows = [
+    ['系统订单号', data.order_no || '-'],
+    ['状态', `<span class="status-tag ${statusClass}">${data.status_text || statusMap[data.status] || data.status}</span>`],
+    ['USDT数量', data.usdt_amount],
+    ['CNY金额', data.cny_amount],
+    ['单价', data.price || '-'],
+    ['手续费', data.fee || '-'],
+    ['链上交易', data.chain_tx ? `<a href="https://shasta.tronscan.org/#/transaction/${data.chain_tx}" target="_blank" style="color:#1a73e8">${data.chain_tx.slice(0,16)}...</a>` : '-'],
+    ['超时时间', data.timeout_at || '-'],
+    ['完成时间', data.completed_at || '-'],
+  ];
+
+  if (data.merchant_name) {
+    rows.splice(1, 0, ['承兑商', data.merchant_name]);
+  }
+
+  tbody.innerHTML = rows.map(([k,v]) => `<tr><th style="width:120px">${k}</th><td>${v}</td></tr>`).join('');
+}
+
+function showPaymentMethods(methods) {
+  const area = document.getElementById('paymentMethodsArea');
+  const container = document.getElementById('paymentMethods');
+  area.style.display = 'block';
+
+  container.innerHTML = methods.map(m => {
+    const typeName = payTypeMap[m.type] || m.type;
+    let info = `<div><strong>户名：</strong>${m.account_name || '-'}</div>`;
+    info += `<div><strong>账号：</strong>${m.account_no || '-'}</div>`;
+    if (m.bank_name) info += `<div><strong>银行：</strong>${m.bank_name}</div>`;
+    if (m.qr_code) info += `<div><img src="${m.qr_code}" style="max-width:150px;margin-top:4px" alt="收款码"></div>`;
+    return `<div class="payment-card"><div class="type">${typeName}</div><div class="info">${info}</div></div>`;
+  }).join('');
+}
+
+function saveConfig() {
+  const config = {
+    apiBase: document.getElementById('apiBase').value,
+    appId: document.getElementById('appId').value,
+    appSecret: document.getElementById('appSecret').value,
+  };
+  localStorage.setItem('forex_test_config', JSON.stringify(config));
+  log('success', '配置已保存到本地存储');
+}
+
+function loadConfig() {
+  const raw = localStorage.getItem('forex_test_config');
+  if (raw) {
+    const config = JSON.parse(raw);
+    document.getElementById('apiBase').value = config.apiBase || '';
+    document.getElementById('appId').value = config.appId || '';
+    document.getElementById('appSecret').value = config.appSecret || '';
+    log('success', '配置已加载');
+  } else {
+    log('warn', '没有找到已保存的配置');
+  }
+}
+
+function showCashierUrl(url) {
+  const area = document.getElementById('cashierUrlArea');
+  const input = document.getElementById('cashierUrlInput');
+  area.style.display = 'block';
+  input.value = url;
+}
+
+function copyCashierUrl() {
+  const input = document.getElementById('cashierUrlInput');
+  input.select();
+  document.execCommand('copy');
+  log('success', 'H5收银台链接已复制到剪贴板');
+}
+
+function openCashierUrl() {
+  const url = document.getElementById('cashierUrlInput').value;
+  if (url) window.open(url, '_blank');
+}
+
+function openCashierPreview() {
+  const url = document.getElementById('cashierUrlInput').value;
+  if (!url) return;
+  const area = document.getElementById('cashierPreviewArea');
+  const iframe = document.getElementById('cashierIframe');
+  area.style.display = 'block';
+  iframe.src = url;
+  area.scrollIntoView({ behavior: 'smooth' });
+}
+
+function closeCashierPreview() {
+  document.getElementById('cashierPreviewArea').style.display = 'none';
+  document.getElementById('cashierIframe').src = '';
+}
+
+// 页面加载时自动加载配置
+window.onload = function() {
+  loadConfig();
+  document.getElementById('buyForexOrderId').value = genOrderId();
+  document.getElementById('sellForexOrderId').value = genOrderId();
+};
+</script>
+</body>
+</html>

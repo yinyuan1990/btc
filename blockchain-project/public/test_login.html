@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>测试登录</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <h1>测试管理员登录</h1>
+    <button onclick="testLogin()">测试登录</button>
+    <pre id="result"></pre>
+
+    <script>
+        async function testLogin() {
+            const resultEl = document.getElementById('result');
+            resultEl.textContent = '正在测试...';
+            
+            try {
+                const response = await axios.post('/api/admin/login', {
+                    username: 'admin',
+                    password: '12345678'
+                });
+                
+                resultEl.textContent = JSON.stringify(response.data, null, 2);
+            } catch (error) {
+                resultEl.textContent = 'Error: ' + error.message + '\n\n' + 
+                    JSON.stringify(error.response?.data || {}, null, 2);
+            }
+        }
+    </script>
+</body>
+</html>

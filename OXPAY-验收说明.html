@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OXPAY 智能合约功能验收说明</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-light: #dbeafe;
+    --success: #16a34a;
+    --success-light: #dcfce7;
+    --warning: #d97706;
+    --warning-light: #fef3c7;
+    --danger: #dc2626;
+    --danger-light: #fee2e2;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-500: #6b7280;
+    --gray-700: #374151;
+    --gray-900: #111827;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-900);
+    line-height: 1.7;
+  }
+  .header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #3b82f6 100%);
+    color: #fff;
+    padding: 50px 20px 40px;
+    text-align: center;
+  }
+  .header h1 { font-size: 2.2em; margin-bottom: 10px; letter-spacing: 2px; }
+  .header .subtitle { font-size: 1.1em; opacity: 0.9; }
+  .header .meta { margin-top: 15px; font-size: 0.9em; opacity: 0.7; }
+  .container { max-width: 1000px; margin: -30px auto 40px; padding: 0 20px; position: relative; }
+
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.04);
+    margin-bottom: 24px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 18px 24px;
+    font-size: 1.2em;
+    font-weight: 700;
+    border-bottom: 1px solid var(--gray-200);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-body { padding: 24px; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 0.75em;
+    font-weight: 600;
+  }
+  .badge-blue { background: var(--primary-light); color: var(--primary); }
+  .badge-green { background: var(--success-light); color: var(--success); }
+  .badge-orange { background: var(--warning-light); color: var(--warning); }
+  .badge-red { background: var(--danger-light); color: var(--danger); }
+
+  .icon { font-size: 1.3em; }
+
+  /* Overview boxes */
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .overview-box {
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+  }
+  .overview-box .num { font-size: 2em; font-weight: 800; color: var(--primary); }
+  .overview-box .label { font-size: 0.9em; color: var(--gray-500); margin-top: 4px; }
+
+  /* Flow */
+  .flow { position: relative; padding-left: 32px; }
+  .flow::before {
+    content: '';
+    position: absolute;
+    left: 14px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--gray-200);
+  }
+  .flow-step {
+    position: relative;
+    margin-bottom: 28px;
+  }
+  .flow-step:last-child { margin-bottom: 0; }
+  .flow-step .dot {
+    position: absolute;
+    left: -25px;
+    top: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: 0.7em;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .flow-step .dot.green { background: var(--success); }
+  .flow-step .dot.orange { background: var(--warning); }
+  .flow-step h4 { font-size: 1.05em; margin-bottom: 6px; }
+  .flow-step .desc { color: var(--gray-700); font-size: 0.95em; }
+  .flow-step .check-list { margin-top: 8px; }
+  .flow-step .check-list li {
+    list-style: none;
+    padding: 3px 0;
+    font-size: 0.9em;
+    color: var(--gray-700);
+  }
+  .flow-step .check-list li::before {
+    content: '✅';
+    margin-right: 6px;
+  }
+  .flow-step .role-tag {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 4px;
+    font-size: 0.8em;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .role-buyer { background: #dbeafe; color: #1d4ed8; }
+  .role-merchant { background: #dcfce7; color: #15803d; }
+  .role-admin { background: #fef3c7; color: #b45309; }
+  .role-system { background: #e5e7eb; color: #374151; }
+  .role-forex { background: #f3e8ff; color: #7c3aed; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--gray-200); }
+  th { background: var(--gray-50); font-weight: 600; color: var(--gray-700); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f0f7ff; }
+
+  code {
+    background: var(--gray-100);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.88em;
+    font-family: "SF Mono", "Fira Code", Consolas, monospace;
+    color: var(--primary);
+  }
+
+  .highlight-box {
+    border-left: 4px solid var(--primary);
+    background: var(--primary-light);
+    padding: 14px 18px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+    font-size: 0.95em;
+  }
+  .highlight-box.green { border-color: var(--success); background: var(--success-light); }
+  .highlight-box.orange { border-color: var(--warning); background: var(--warning-light); }
+
+  .section-title {
+    font-size: 1.5em;
+    font-weight: 800;
+    color: var(--gray-900);
+    margin: 36px 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 3px solid var(--primary);
+    display: inline-block;
+  }
+
+  .gas-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 12px 0;
+  }
+  .gas-box {
+    padding: 16px;
+    border-radius: 10px;
+    text-align: center;
+  }
+  .gas-box.old { background: var(--danger-light); border: 1px solid #fca5a5; }
+  .gas-box.new { background: var(--success-light); border: 1px solid #86efac; }
+  .gas-box .gas-label { font-size: 0.85em; color: var(--gray-500); }
+  .gas-box .gas-num { font-size: 1.8em; font-weight: 800; margin: 4px 0; }
+  .gas-box.old .gas-num { color: var(--danger); }
+  .gas-box.new .gas-num { color: var(--success); }
+
+  .config-item {
+    display: flex;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--gray-100);
+  }
+  .config-item:last-child { border-bottom: none; }
+  .config-icon { font-size: 1.5em; margin-right: 14px; }
+  .config-info h4 { font-size: 0.95em; }
+  .config-info p { font-size: 0.85em; color: var(--gray-500); margin-top: 2px; }
+
+  .footer {
+    text-align: center;
+    padding: 30px;
+    color: var(--gray-500);
+    font-size: 0.85em;
+  }
+
+  @media (max-width: 600px) {
+    .header h1 { font-size: 1.5em; }
+    .overview-grid { grid-template-columns: 1fr 1fr; }
+    .gas-compare { grid-template-columns: 1fr; }
+    .card-body { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>OXPAY 智能合约功能验收</h1>
+  <div class="subtitle">TRON 链 TRC-20 USDT 担保交易系统</div>
+  <div class="meta">合约地址：TGiiYnpCKLyTVR6Qg2zGXpNYeodDEmQLEq（Shasta 测试网）&nbsp;|&nbsp;2026-04-18</div>
+</div>
+
+<div class="container">
+
+  <!-- ==================== 功能概览 ==================== -->
+  <div class="section-title">一、本次升级概览</div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">📊</span> 核心升级内容</div>
+    <div class="card-body">
+      <div class="overview-grid">
+        <div class="overview-box">
+          <div class="num">3</div>
+          <div class="label">资金池模型</div>
+        </div>
+        <div class="overview-box">
+          <div class="num">99%</div>
+          <div class="label">Gas 费节省</div>
+        </div>
+        <div class="overview-box">
+          <div class="num">4</div>
+          <div class="label">可配置费率项</div>
+        </div>
+        <div class="overview-box">
+          <div class="num">9+4</div>
+          <div class="label">新增 API 接口</div>
+        </div>
+      </div>
+
+      <div class="highlight-box">
+        <strong>核心改进：</strong>新合约 OXPAYEscrow 实现了商户池、外汇池、分红池三池模型。买家即时收币，代理/平台/商务/外汇方的分润每日批量结算一次，大幅降低 Gas 费。所有手续费率、分润比例、收款地址均可通过管理后台在线配置，无需重新部署合约。
+      </div>
+    </div>
+  </div>
+
+  <!-- Gas 对比 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">⛽</span> Gas 费优化对比</div>
+    <div class="card-body">
+      <p style="margin-bottom:12px;">以每日 100 笔订单为例，每笔完成后需要给 4 方分润：</p>
+      <div class="gas-compare">
+        <div class="gas-box old">
+          <div class="gas-label">旧方案（每笔分润）</div>
+          <div class="gas-num">400 次</div>
+          <div class="gas-label">链上转账/天</div>
+        </div>
+        <div class="gas-box new">
+          <div class="gas-label">新方案（每日批量结算）</div>
+          <div class="gas-num">4 次</div>
+          <div class="gas-label">链上转账/天</div>
+        </div>
+      </div>
+      <div class="highlight-box green">
+        买家/商户的 USDT 释放仍然是<strong>每笔即时到账</strong>，不影响用户体验。只有四方分润从"每笔实时发放"改为"每日凌晨统一结算"。
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 三池模型 ==================== -->
+  <div class="section-title">二、三池资金模型</div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">🏦</span> 三个资金池说明</div>
+    <div class="card-body">
+      <table>
+        <tr>
+          <th>资金池</th>
+          <th>用途</th>
+          <th>充值方</th>
+          <th>使用场景</th>
+        </tr>
+        <tr>
+          <td><span class="badge badge-blue">商户池</span></td>
+          <td>承兑商保证金</td>
+          <td>承兑商充入</td>
+          <td>会员买 USDT → 从商户池锁定 → 释放给会员</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-green">外汇池</span></td>
+          <td>外汇平台预存资金</td>
+          <td>外汇平台充入</td>
+          <td>外汇出金 → 从外汇池锁定 → 释放给商户</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-orange">分红池</span></td>
+          <td>手续费暂存</td>
+          <td>自动累积（每笔订单）</td>
+          <td>每日批量一次性分发给四方（平台/渠道/商务/外汇）</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== 验收场景A ==================== -->
+  <div class="section-title">三、验收场景详解</div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">🛒</span> 场景 A：会员买 USDT（最常用）
+      <span class="badge badge-blue">核心流程</span>
+    </div>
+    <div class="card-body">
+      <p style="margin-bottom:16px;">会员用人民币购买 USDT，从承兑商保证金池中扣款，完成后 USDT 即时到达会员钱包。</p>
+
+      <div class="flow">
+        <div class="flow-step">
+          <div class="dot">1</div>
+          <span class="role-tag role-merchant">承兑商操作</span>
+          <h4>承兑商充保证金</h4>
+          <div class="desc">
+            承兑商通过 TronLink 钱包调用合约 <code>depositMerchant()</code> 方法，充入 USDT 作为保证金。<br>
+            例如充入 2000 USDT。
+          </div>
+          <ul class="check-list">
+            <li>合约内商户保证金余额增加</li>
+            <li>商户状态变为 active（活跃）</li>
+            <li>管理后台能看到商户保证金余额</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot">2</div>
+          <span class="role-tag role-admin">管理员操作</span>
+          <h4>后台配置手续费率和分润比例</h4>
+          <div class="desc">
+            管理员在后台设置：默认手续费 1%，四方分润比例（平台30%、渠道20%、商务20%、外汇30%）。<br>
+            所有配置实时写入链上，立即生效。
+          </div>
+          <ul class="check-list">
+            <li>设置成功返回链上交易哈希</li>
+            <li>后续所有订单按新费率计算</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot">3</div>
+          <span class="role-tag role-buyer">买家操作</span>
+          <h4>买家下单购买 USDT</h4>
+          <div class="desc">
+            买家在 APP 选择购买 100 USDT，输入支付方式（支付宝/银行卡等），系统自动匹配承兑商。
+          </div>
+          <ul class="check-list">
+            <li>订单创建成功，状态 = <code>pending</code>（待处理）</li>
+            <li>系统自动撮合到合适的承兑商</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot">4</div>
+          <span class="role-tag role-system">系统自动</span>
+          <h4>系统调用合约锁定 USDT</h4>
+          <div class="desc">
+            系统自动从承兑商保证金池中锁定 100 USDT，确保资金安全。买家可以放心去线下付款。
+          </div>
+          <ul class="check-list">
+            <li>订单状态变为 <code>locked</code>（已锁定）</li>
+            <li>链上交易哈希已记录</li>
+            <li>承兑商可用保证金减少 100 USDT</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot">5</div>
+          <span class="role-tag role-buyer">买家操作</span>
+          <h4>买家线下付款并确认</h4>
+          <div class="desc">
+            买家通过支付宝/银行卡向承兑商付款 720 元人民币，然后在 APP 点击"我已付款"。
+          </div>
+          <ul class="check-list">
+            <li>订单状态变为 <code>paid</code>（已付款）</li>
+            <li>聊天窗口收到系统消息通知承兑商</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot green">6</div>
+          <span class="role-tag role-merchant">承兑商操作</span>
+          <h4>承兑商确认收款，释放 USDT</h4>
+          <div class="desc">
+            承兑商核实收到人民币后，在 APP 点"确认收款，放币"。系统调用合约 <code>releaseUSDT()</code>。
+          </div>
+          <ul class="check-list">
+            <li><strong>买家立即收到 99 USDT</strong>（100 减去 1% 手续费）</li>
+            <li>1 USDT 手续费存入合约分红池（不立即分发）</li>
+            <li>订单状态变为 <code>completed</code>（已完成）</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot orange">7</div>
+          <span class="role-tag role-system">每日自动</span>
+          <h4>每日凌晨批量结算手续费</h4>
+          <div class="desc">
+            每天 00:05 系统自动执行（或管理员手动触发），将分红池中累积的手续费按比例一次性分发。
+          </div>
+          <ul class="check-list">
+            <li>平台地址收到 0.30 USDT（1 × 30%）</li>
+            <li>渠道地址收到 0.20 USDT（1 × 20%）</li>
+            <li>商务地址收到 0.20 USDT（1 × 20%）</li>
+            <li>外汇地址收到 0.30 USDT（1 × 30%）</li>
+            <li>分红池余额清零</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景B -->
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">💱</span> 场景 B：外汇平台出金（会员卖 USDT）
+      <span class="badge badge-green">外汇对接</span>
+    </div>
+    <div class="card-body">
+      <p style="margin-bottom:16px;">外汇平台会员出金，外汇平台从预存的外汇池中锁定 USDT，通过承兑商完成法币兑换。</p>
+
+      <div class="flow">
+        <div class="flow-step">
+          <div class="dot">1</div>
+          <span class="role-tag role-forex">外汇平台</span>
+          <h4>外汇平台预存资金到外汇池</h4>
+          <div class="desc">外汇平台调用 <code>depositForex()</code> 充入 USDT 到外汇池，例如充入 10000 USDT。</div>
+          <ul class="check-list">
+            <li>外汇池余额增加</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot">2</div>
+          <span class="role-tag role-forex">外汇平台</span>
+          <h4>外汇平台发起出金订单</h4>
+          <div class="desc">外汇平台通过 API 创建卖 U 订单，系统从外汇池锁定对应金额的 USDT。</div>
+          <ul class="check-list">
+            <li>订单创建成功，来源标记为 <code>forex</code></li>
+            <li>外汇池余额减少</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot">3</div>
+          <span class="role-tag role-merchant">承兑商操作</span>
+          <h4>承兑商线下付法币</h4>
+          <div class="desc">承兑商向外汇会员支付人民币，会员确认收款或超时自动确认。</div>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot green">4</div>
+          <span class="role-tag role-system">系统自动</span>
+          <h4>系统释放 USDT 给承兑商</h4>
+          <div class="desc">系统调用 <code>releaseToMerchant()</code>，扣除手续费后将 USDT 释放给承兑商。</div>
+          <ul class="check-list">
+            <li>承兑商收到 198 USDT（200 减去 1% 手续费）</li>
+            <li>2 USDT 进入分红池，等待每日结算</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景C -->
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">⚖️</span> 场景 C：争议仲裁
+      <span class="badge badge-red">纠纷处理</span>
+    </div>
+    <div class="card-body">
+      <p style="margin-bottom:16px;">当买卖双方产生争议时（如买家说已付款但承兑商说没收到），任一方可发起仲裁。</p>
+
+      <div class="flow">
+        <div class="flow-step">
+          <div class="dot">1</div>
+          <span class="role-tag role-buyer">买家/承兑商</span>
+          <h4>发起仲裁</h4>
+          <div class="desc">买家或承兑商在 APP 点击"发起仲裁"，填写原因并上传凭证。</div>
+          <ul class="check-list">
+            <li>订单状态变为 <code>arbitrating</code>（仲裁中）</li>
+            <li>系统冻结链上资金，任何人无法操作</li>
+          </ul>
+        </div>
+
+        <div class="flow-step">
+          <div class="dot">2</div>
+          <span class="role-tag role-admin">管理员操作</span>
+          <h4>管理员审核并裁决</h4>
+          <div class="desc">管理员查看双方提交的证据，做出裁决：将 USDT 释放给买家 或 退还给承兑商。</div>
+          <ul class="check-list">
+            <li>链上执行仲裁，资金划转到裁决方</li>
+            <li>订单标记为已仲裁完成</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 后台操作指引 ==================== -->
+  <div class="section-title">四、管理后台操作指引（具体在哪里点）</div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">⚙️</span> 所有费率返点均可后台实时配置</div>
+    <div class="card-body">
+      <div class="highlight-box">
+        以下所有配置修改后<strong>立即写入区块链生效</strong>，无需重启服务或重新部署合约。后续所有新订单自动使用最新配置。
+      </div>
+    </div>
+  </div>
+
+  <!-- 导航总览 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">🗂️</span> 后台左侧菜单导航总览</div>
+    <div class="card-body">
+      <div class="highlight-box orange">
+        <strong>登录管理后台后，左侧菜单栏有以下相关入口：</strong>
+      </div>
+      <table>
+        <tr>
+          <th style="width:60px;">序号</th>
+          <th>左侧菜单位置</th>
+          <th>页面路径</th>
+          <th>功能说明</th>
+        </tr>
+        <tr>
+          <td>1</td>
+          <td><strong>系统配置</strong> → <strong>手续费配置</strong></td>
+          <td><code>/config/fee</code></td>
+          <td>设置默认手续费率（如 1%）、单个商户独立费率</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td><strong>系统配置</strong> → <strong>分润配置</strong></td>
+          <td><code>/config/profit</code></td>
+          <td>设置四方分润比例（平台/渠道/商务/外汇）和分润地址</td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td><strong>合约管理</strong> → <strong>合约概览</strong></td>
+          <td><code>/contract/overview</code></td>
+          <td>查看合约余额、待结算手续费、手动触发批量结算</td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td><strong>合约管理</strong> → <strong>交易记录</strong></td>
+          <td><code>/contract/transactions</code></td>
+          <td>查看所有链上交易记录（锁定/释放/结算等）</td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td><strong>订单管理</strong> → <strong>订单列表</strong></td>
+          <td><code>/order</code></td>
+          <td>查看所有订单状态，点进去看订单详情和链上哈希</td>
+        </tr>
+        <tr>
+          <td>6</td>
+          <td><strong>订单管理</strong> → <strong>仲裁管理</strong></td>
+          <td><code>/arbitration</code></td>
+          <td>处理仲裁订单：查看双方证据、裁决释放给谁</td>
+        </tr>
+        <tr>
+          <td>7</td>
+          <td><strong>用户管理</strong> → <strong>承兑商管理</strong></td>
+          <td><code>/merchant</code></td>
+          <td>管理承兑商信息、查看保证金余额</td>
+        </tr>
+        <tr>
+          <td>8</td>
+          <td><strong>保证金审核</strong> → <strong>充值审核</strong></td>
+          <td><code>/deposit-audit/deposits</code></td>
+          <td>审核承兑商保证金充值申请</td>
+        </tr>
+        <tr>
+          <td>9</td>
+          <td><strong>系统配置</strong> → <strong>订单配置</strong></td>
+          <td><code>/config/order</code></td>
+          <td>设置订单超时时间、金额范围等</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- 详细操作步骤：手续费 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">📊</span> 操作一：设置手续费率</div>
+    <div class="card-body">
+      <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:8px; padding:16px; margin-bottom:16px;">
+        <div style="color:var(--gray-500); font-size:0.85em; margin-bottom:6px;">导航路径</div>
+        <div style="font-size:1.05em;">
+          <span style="background:var(--primary-light);padding:4px 10px;border-radius:4px;color:var(--primary);font-weight:600;">系统配置</span>
+          <span style="margin:0 8px;color:var(--gray-300);">▸</span>
+          <span style="background:var(--primary-light);padding:4px 10px;border-radius:4px;color:var(--primary);font-weight:600;">手续费配置</span>
+        </div>
+      </div>
+
+      <div class="config-item">
+        <div class="config-icon">1️⃣</div>
+        <div class="config-info">
+          <h4>设置默认手续费</h4>
+          <p>在"默认费率"输入框中填入数值。<strong>100 = 1%</strong>，50 = 0.5%，200 = 2%。所有新商户默认使用此费率。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">2️⃣</div>
+        <div class="config-info">
+          <h4>设置单个商户独立费率（可选）</h4>
+          <p>在商户列表中选择特定商户，输入该商户的专属费率。例如给 VIP 商户设置 50（0.5%），优先级高于默认费率。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">3️⃣</div>
+        <div class="config-info">
+          <h4>点击"保存"提交到区块链</h4>
+          <p>保存后系统会调用智能合约写入链上，页面显示交易哈希表示成功。后续所有订单自动使用新费率。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 详细操作步骤：分润 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">📐</span> 操作二：设置分润比例和地址</div>
+    <div class="card-body">
+      <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:8px; padding:16px; margin-bottom:16px;">
+        <div style="color:var(--gray-500); font-size:0.85em; margin-bottom:6px;">导航路径</div>
+        <div style="font-size:1.05em;">
+          <span style="background:var(--primary-light);padding:4px 10px;border-radius:4px;color:var(--primary);font-weight:600;">系统配置</span>
+          <span style="margin:0 8px;color:var(--gray-300);">▸</span>
+          <span style="background:var(--primary-light);padding:4px 10px;border-radius:4px;color:var(--primary);font-weight:600;">分润配置</span>
+        </div>
+      </div>
+
+      <div class="config-item">
+        <div class="config-icon">1️⃣</div>
+        <div class="config-info">
+          <h4>设置四方分润比例</h4>
+          <p>分别填入平台、渠道、商务、外汇四方的占比。<strong>四个数值之和必须等于 100%</strong>。<br>例如：平台 30%、渠道 20%、商务 20%、外汇 30%。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">2️⃣</div>
+        <div class="config-info">
+          <h4>设置四方收款钱包地址</h4>
+          <p>填入平台方、渠道方、商务方、外汇方各自的 TRON 钱包地址（T 开头）。每日结算时 USDT 会自动转入这些地址。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">3️⃣</div>
+        <div class="config-info">
+          <h4>点击"保存"提交到区块链</h4>
+          <p>修改即时生效，下次批量结算将按新比例和新地址执行。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 详细操作步骤：合约概览 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">🔍</span> 操作三：查看合约概览 & 手动结算</div>
+    <div class="card-body">
+      <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:8px; padding:16px; margin-bottom:16px;">
+        <div style="color:var(--gray-500); font-size:0.85em; margin-bottom:6px;">导航路径</div>
+        <div style="font-size:1.05em;">
+          <span style="background:var(--success-light);padding:4px 10px;border-radius:4px;color:var(--success);font-weight:600;">合约管理</span>
+          <span style="margin:0 8px;color:var(--gray-300);">▸</span>
+          <span style="background:var(--success-light);padding:4px 10px;border-radius:4px;color:var(--success);font-weight:600;">合约概览</span>
+        </div>
+      </div>
+
+      <div class="config-item">
+        <div class="config-icon">👀</div>
+        <div class="config-info">
+          <h4>查看合约状态</h4>
+          <p>页面展示：合约地址、合约 USDT 总余额、当前待结算手续费金额、链类型等信息。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">🔎</div>
+        <div class="config-info">
+          <h4>查询链上商户信息</h4>
+          <p>输入商户钱包地址，可查看该商户的保证金余额、锁定金额、可用金额、违规次数等链上数据。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">📋</div>
+        <div class="config-info">
+          <h4>查询链上订单</h4>
+          <p>输入订单 ID，可查看该订单在链上的真实状态（金额、买卖双方地址、状态等）。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">🚀</div>
+        <div class="config-info">
+          <h4>手动触发批量结算</h4>
+          <p>点击<strong>"立即结算"</strong>按钮，将当前累积的所有手续费一次性按比例分发给四方。正常情况无需操作，系统每天凌晨自动执行。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 详细操作步骤：仲裁 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">⚖️</span> 操作四：处理仲裁</div>
+    <div class="card-body">
+      <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:8px; padding:16px; margin-bottom:16px;">
+        <div style="color:var(--gray-500); font-size:0.85em; margin-bottom:6px;">导航路径</div>
+        <div style="font-size:1.05em;">
+          <span style="background:var(--danger-light);padding:4px 10px;border-radius:4px;color:var(--danger);font-weight:600;">订单管理</span>
+          <span style="margin:0 8px;color:var(--gray-300);">▸</span>
+          <span style="background:var(--danger-light);padding:4px 10px;border-radius:4px;color:var(--danger);font-weight:600;">仲裁管理</span>
+        </div>
+      </div>
+
+      <div class="config-item">
+        <div class="config-icon">1️⃣</div>
+        <div class="config-info">
+          <h4>查看仲裁列表</h4>
+          <p>所有状态为"仲裁中"的订单会出现在此列表，显示订单金额、双方信息、仲裁原因。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">2️⃣</div>
+        <div class="config-info">
+          <h4>查看双方提交的证据</h4>
+          <p>点击订单进入详情，查看买家和承兑商各自上传的付款凭证、聊天记录等。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">3️⃣</div>
+        <div class="config-info">
+          <h4>做出裁决</h4>
+          <p>选择<strong>"释放给买家"</strong>或<strong>"退还给承兑商"</strong>，点击确认。系统自动调用链上合约执行转账。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 承兑商管理 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">🏪</span> 操作五：管理承兑商</div>
+    <div class="card-body">
+      <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:8px; padding:16px; margin-bottom:16px;">
+        <div style="color:var(--gray-500); font-size:0.85em; margin-bottom:6px;">导航路径</div>
+        <div style="font-size:1.05em;">
+          <span style="background:var(--warning-light);padding:4px 10px;border-radius:4px;color:var(--warning);font-weight:600;">用户管理</span>
+          <span style="margin:0 8px;color:var(--gray-300);">▸</span>
+          <span style="background:var(--warning-light);padding:4px 10px;border-radius:4px;color:var(--warning);font-weight:600;">承兑商管理</span>
+        </div>
+      </div>
+
+      <div class="config-item">
+        <div class="config-icon">👀</div>
+        <div class="config-info">
+          <h4>查看承兑商列表</h4>
+          <p>查看所有承兑商的基本信息、保证金余额、接单状态、违规次数。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">💰</div>
+        <div class="config-info">
+          <h4>查看保证金详情</h4>
+          <p>点击承兑商进入详情，可查看保证金充值记录、链上实时余额（总额/锁定中/可用）。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 快速导航汇总图 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">🗺️</span> 快速导航：我要做什么 → 去哪里点</div>
+    <div class="card-body">
+      <table>
+        <tr><th>我想要...</th><th>左侧菜单点击</th><th>操作</th></tr>
+        <tr>
+          <td>修改手续费</td>
+          <td><strong>系统配置</strong> → <strong>手续费配置</strong></td>
+          <td>输入费率数值 → 保存</td>
+        </tr>
+        <tr>
+          <td>修改分润比例</td>
+          <td><strong>系统配置</strong> → <strong>分润配置</strong></td>
+          <td>输入四方占比 → 保存</td>
+        </tr>
+        <tr>
+          <td>更换分润收款地址</td>
+          <td><strong>系统配置</strong> → <strong>分润配置</strong></td>
+          <td>修改钱包地址 → 保存</td>
+        </tr>
+        <tr>
+          <td>看合约还有多少钱</td>
+          <td><strong>合约管理</strong> → <strong>合约概览</strong></td>
+          <td>直接查看页面数据</td>
+        </tr>
+        <tr>
+          <td>看待结算手续费</td>
+          <td><strong>合约管理</strong> → <strong>合约概览</strong></td>
+          <td>查看"待结算手续费"数值</td>
+        </tr>
+        <tr>
+          <td>手动结算手续费</td>
+          <td><strong>合约管理</strong> → <strong>合约概览</strong></td>
+          <td>点"立即结算"按钮</td>
+        </tr>
+        <tr>
+          <td>查看所有订单</td>
+          <td><strong>订单管理</strong> → <strong>订单列表</strong></td>
+          <td>筛选/搜索/查看详情</td>
+        </tr>
+        <tr>
+          <td>处理仲裁纠纷</td>
+          <td><strong>订单管理</strong> → <strong>仲裁管理</strong></td>
+          <td>查看证据 → 裁决</td>
+        </tr>
+        <tr>
+          <td>看承兑商保证金</td>
+          <td><strong>用户管理</strong> → <strong>承兑商管理</strong></td>
+          <td>查看列表或点详情</td>
+        </tr>
+        <tr>
+          <td>审核保证金充值</td>
+          <td><strong>保证金审核</strong> → <strong>充值审核</strong></td>
+          <td>审核通过/驳回</td>
+        </tr>
+        <tr>
+          <td>查看链上交易记录</td>
+          <td><strong>合约管理</strong> → <strong>交易记录</strong></td>
+          <td>查看每笔链上操作详情</td>
+        </tr>
+        <tr>
+          <td>设置订单超时时间</td>
+          <td><strong>系统配置</strong> → <strong>订单配置</strong></td>
+          <td>修改超时分钟数 → 保存</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== 合约概览页面功能 ==================== -->
+  <div class="section-title">五、「合约概览」页面功能详解（新增）</div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">🖥️</span> 页面入口</div>
+    <div class="card-body">
+      <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:8px; padding:16px; margin-bottom:16px;">
+        <div style="color:var(--gray-500); font-size:0.85em; margin-bottom:6px;">导航路径</div>
+        <div style="font-size:1.1em;">
+          登录管理后台 →
+          <span style="background:var(--success-light);padding:4px 10px;border-radius:4px;color:var(--success);font-weight:600;">合约管理</span>
+          <span style="margin:0 8px;color:var(--gray-300);">▸</span>
+          <span style="background:var(--success-light);padding:4px 10px;border-radius:4px;color:var(--success);font-weight:600;">合约概览</span>
+        </div>
+      </div>
+      <div class="highlight-box">
+        本页面集成了合约的所有核心操作，包括<strong>查看链上实时数据、手动结算分润、配置手续费率、查询链上商户/订单信息</strong>。以下逐一说明每个功能区域。
+      </div>
+    </div>
+  </div>
+
+  <!-- 功能区1：链上实时数据 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">📊</span> 功能区一：链上实时数据</div>
+    <div class="card-body">
+      <div style="background:#f0fdf4; border:2px solid #86efac; border-radius:10px; padding:20px; margin-bottom:16px;">
+        <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:16px; text-align:center;">
+          <div>
+            <div style="color:#6b7280; font-size:0.85em;">USDT余额</div>
+            <div style="font-size:1.6em; font-weight:800; color:#16a34a;">2,000.00</div>
+            <div style="color:#9ca3af; font-size:0.8em;">USDT</div>
+          </div>
+          <div>
+            <div style="color:#6b7280; font-size:0.85em;">冻结USDT</div>
+            <div style="font-size:1.6em; font-weight:800; color:#d97706;">100.00</div>
+            <div style="color:#9ca3af; font-size:0.8em;">USDT</div>
+          </div>
+          <div>
+            <div style="color:#6b7280; font-size:0.85em;">待结算手续费</div>
+            <div style="font-size:1.6em; font-weight:800; color:#dc2626;">15.50</div>
+            <div style="color:#9ca3af; font-size:0.8em;">USDT</div>
+          </div>
+          <div>
+            <div style="color:#6b7280; font-size:0.85em;">TRX余额（Gas）</div>
+            <div style="font-size:1.6em; font-weight:800; color:#2563eb;">500.00</div>
+            <div style="color:#9ca3af; font-size:0.8em;">TRX</div>
+          </div>
+        </div>
+      </div>
+      <p style="color:var(--gray-500); font-size:0.9em;">以上数据每 30 秒自动从区块链读取刷新，展示的是合约的真实链上状态。</p>
+    </div>
+  </div>
+
+  <!-- 功能区2：手动结算 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">💸</span> 功能区二：手续费批量结算
+      <span class="badge badge-red">重要功能</span>
+    </div>
+    <div class="card-body">
+      <div class="highlight-box orange">
+        <strong>什么时候用？</strong><br>
+        系统每天凌晨 00:05 会自动执行一次结算。但测试时不用等到凌晨，直接在这里点按钮即可立即执行。正式上线后也可以随时手动触发。
+      </div>
+
+      <div style="background:#fff1f2; border:2px solid #fda4af; border-radius:10px; padding:24px; margin:16px 0; display:flex; align-items:center; gap:24px;">
+        <div>
+          <div style="color:#6b7280; font-size:0.85em;">当前待结算</div>
+          <div style="font-size:2.2em; font-weight:800; color:#dc2626;">15.50 <span style="font-size:0.5em;">USDT</span></div>
+        </div>
+        <div style="background:#dc2626; color:#fff; padding:14px 36px; border-radius:8px; font-size:1.2em; font-weight:700; cursor:pointer; box-shadow: 0 2px 8px rgba(220,38,38,0.3);">
+          立即结算分润
+        </div>
+      </div>
+
+      <div class="flow" style="margin-top:20px;">
+        <div class="flow-step">
+          <div class="dot">1</div>
+          <h4>点击「立即结算分润」按钮</h4>
+          <div class="desc">页面上会显示当前累积的待结算手续费金额。</div>
+        </div>
+        <div class="flow-step">
+          <div class="dot">2</div>
+          <h4>弹出确认框，点击「确定」</h4>
+          <div class="desc">系统会提示"将立即把当前累积的所有手续费按比例分发给四方，确认执行？"</div>
+        </div>
+        <div class="flow-step">
+          <div class="dot green">3</div>
+          <h4>结算成功，显示链上交易哈希</h4>
+          <div class="desc">
+            四方地址各自收到对应比例的 USDT：
+            <ul class="check-list" style="margin-top:4px;">
+              <li>平台地址收到 30%</li>
+              <li>渠道地址收到 20%</li>
+              <li>商务地址收到 20%</li>
+              <li>外汇地址收到 30%</li>
+            </ul>
+            待结算金额归零，页面数据自动刷新。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 功能区3：费率配置 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">⚙️</span> 功能区三：手续费率配置</div>
+    <div class="card-body">
+      <p style="margin-bottom:16px;">页面上分为左右两个卡片：</p>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
+        <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:10px; padding:18px;">
+          <h4 style="margin-bottom:10px; color:var(--primary);">左侧：默认费率（全局）</h4>
+          <div style="background:#fff; border:1px solid var(--gray-200); border-radius:6px; padding:10px; display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+            <span style="background:var(--gray-100); padding:6px 12px; border-radius:4px; font-family:monospace;">100</span>
+            <span style="color:var(--gray-500); font-size:0.85em;">基点</span>
+            <span style="color:var(--gray-400); font-size:0.85em;">（100 = 1%）</span>
+            <span style="background:var(--primary); color:#fff; padding:4px 14px; border-radius:4px; font-size:0.85em; margin-left:auto;">保存</span>
+          </div>
+          <p style="font-size:0.85em; color:var(--gray-500);">修改后所有商户默认使用此费率。输入 50 = 0.5%，200 = 2%。</p>
+        </div>
+        <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:10px; padding:18px;">
+          <h4 style="margin-bottom:10px; color:var(--primary);">右侧：单个商户费率</h4>
+          <div style="background:#fff; border:1px solid var(--gray-200); border-radius:6px; padding:8px; margin-bottom:6px;">
+            <span style="color:var(--gray-400); font-size:0.85em;">商户钱包地址（T开头）</span>
+          </div>
+          <div style="background:#fff; border:1px solid var(--gray-200); border-radius:6px; padding:10px; display:flex; align-items:center; gap:8px;">
+            <span style="background:var(--gray-100); padding:6px 12px; border-radius:4px; font-family:monospace;">50</span>
+            <span style="color:var(--gray-500); font-size:0.85em;">基点</span>
+            <span style="background:var(--primary); color:#fff; padding:4px 14px; border-radius:4px; font-size:0.85em; margin-left:auto;">设置</span>
+          </div>
+          <p style="font-size:0.85em; color:var(--gray-500); margin-top:8px;">给 VIP 商户设独立低费率，优先级高于全局默认。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 功能区4：链上查询 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">🔍</span> 功能区四：链上数据查询</div>
+    <div class="card-body">
+      <p style="margin-bottom:16px;">页面上也分为左右两个卡片：</p>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
+        <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:10px; padding:18px;">
+          <h4 style="margin-bottom:10px; color:var(--primary);">左侧：查询商户链上信息</h4>
+          <p style="font-size:0.9em; margin-bottom:8px;">输入商户的 TRON 钱包地址，点「查询」，显示：</p>
+          <table style="font-size:0.85em;">
+            <tr><td style="padding:4px 8px;">总保证金</td><td style="padding:4px 8px;"><strong>2,000.00 USDT</strong></td></tr>
+            <tr><td style="padding:4px 8px;">锁定金额</td><td style="padding:4px 8px;"><strong>100.00 USDT</strong></td></tr>
+            <tr><td style="padding:4px 8px;">可用金额</td><td style="padding:4px 8px;"><strong>1,900.00 USDT</strong></td></tr>
+            <tr><td style="padding:4px 8px;">费率</td><td style="padding:4px 8px;"><strong>100 基点（1%）</strong></td></tr>
+            <tr><td style="padding:4px 8px;">状态</td><td style="padding:4px 8px;"><span class="badge badge-green">活跃</span></td></tr>
+            <tr><td style="padding:4px 8px;">违规次数</td><td style="padding:4px 8px;"><strong>0</strong></td></tr>
+          </table>
+        </div>
+        <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:10px; padding:18px;">
+          <h4 style="margin-bottom:10px; color:var(--primary);">右侧：查询链上订单</h4>
+          <p style="font-size:0.9em; margin-bottom:8px;">输入订单 ID，点「查询」，显示该订单在区块链上的真实状态：</p>
+          <table style="font-size:0.85em;">
+            <tr><td style="padding:4px 8px;">商户地址</td><td style="padding:4px 8px;"><strong>TKBo...GM4</strong></td></tr>
+            <tr><td style="padding:4px 8px;">买家地址</td><td style="padding:4px 8px;"><strong>TGYt...CKE</strong></td></tr>
+            <tr><td style="padding:4px 8px;">金额</td><td style="padding:4px 8px;"><strong>100.00 USDT</strong></td></tr>
+            <tr><td style="padding:4px 8px;">费率</td><td style="padding:4px 8px;"><strong>100 基点</strong></td></tr>
+            <tr><td style="padding:4px 8px;">状态</td><td style="padding:4px 8px;"><span class="badge badge-green">已释放</span></td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="highlight-box green">
+        <strong>验证技巧：</strong>这里查到的数据是直接从区块链读取的真实数据，与数据库无关。可以用来对比数据库订单和链上订单是否一致，确保系统数据准确。
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 管理后台API ==================== -->
+  <div class="section-title">六、管理后台接口一览</div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">🔗</span> 管理后台接口（共 9 个）</div>
+    <div class="card-body">
+      <table>
+        <tr><th>功能</th><th>方法</th><th>接口路径</th></tr>
+        <tr><td>合约概览（余额/待结算手续费）</td><td><span class="badge badge-blue">GET</span></td><td><code>/admin-api/admin/contract-config/overview</code></td></tr>
+        <tr><td>设置默认手续费率</td><td><span class="badge badge-green">POST</span></td><td><code>/admin-api/admin/contract-config/fee-rate</code></td></tr>
+        <tr><td>设置单个商户费率</td><td><span class="badge badge-green">POST</span></td><td><code>/admin-api/admin/contract-config/merchant-fee-rate</code></td></tr>
+        <tr><td>设置四方分润地址</td><td><span class="badge badge-green">POST</span></td><td><code>/admin-api/admin/contract-config/fee-addresses</code></td></tr>
+        <tr><td>设置四方分润比例</td><td><span class="badge badge-green">POST</span></td><td><code>/admin-api/admin/contract-config/fee-ratios</code></td></tr>
+        <tr><td>手动触发批量结算</td><td><span class="badge badge-green">POST</span></td><td><code>/admin-api/admin/contract-config/batch-settle</code></td></tr>
+        <tr><td>查询商户链上信息</td><td><span class="badge badge-blue">GET</span></td><td><code>/admin-api/admin/contract-config/merchant</code></td></tr>
+        <tr><td>查询链上订单详情</td><td><span class="badge badge-blue">GET</span></td><td><code>/admin-api/admin/contract-config/order/{id}</code></td></tr>
+        <tr><td>查询外汇池余额</td><td><span class="badge badge-blue">GET</span></td><td><code>/admin-api/admin/contract-config/forex-balance</code></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">💱</span> 外汇平台对接接口（共 4 个）</div>
+    <div class="card-body">
+      <table>
+        <tr><th>功能</th><th>方法</th><th>接口路径</th></tr>
+        <tr><td>创建买 U 订单</td><td><span class="badge badge-green">POST</span></td><td><code>/api/forex/order/buy</code></td></tr>
+        <tr><td>创建卖 U 订单（出金）</td><td><span class="badge badge-green">POST</span></td><td><code>/api/forex/order/sell</code></td></tr>
+        <tr><td>查询订单状态</td><td><span class="badge badge-blue">GET</span></td><td><code>/api/forex/order/status</code></td></tr>
+        <tr><td>取消订单</td><td><span class="badge badge-green">POST</span></td><td><code>/api/forex/order/cancel</code></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== 资金流转图 ==================== -->
+  <div class="section-title">七、资金流转全景图</div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">🔄</span> 买 U 场景资金流向</div>
+    <div class="card-body" style="text-align:center; padding: 30px;">
+      <div style="display:inline-block; text-align:left; font-family: monospace; font-size:0.95em; line-height:2.2; background:#f8fafc; padding:24px 30px; border-radius:10px; border:1px solid #e2e8f0;">
+        <div>承兑商 ──<span style="color:#2563eb">充保证金</span>──▶ <strong style="color:#2563eb;">[ 商户池 ]</strong></div>
+        <div style="margin-left:190px;">│</div>
+        <div style="margin-left:150px;"><span style="color:#d97706">锁定100U</span>  │ 买家下单</div>
+        <div style="margin-left:190px;">▼</div>
+        <div style="margin-left:130px;"><strong style="color:#d97706;">[ 订单锁定中 ]</strong></div>
+        <div style="margin-left:190px;">│</div>
+        <div style="margin-left:130px;"><span style="color:#16a34a">释放</span>      │ 承兑商确认收款</div>
+        <div style="margin-left:175px;">╱ ╲</div>
+        <div style="margin-left:135px;">╱&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;╲</div>
+        <div><span style="margin-left:80px;"><strong style="color:#16a34a;">买家收到 99U</strong></span><span style="margin-left:20px;"><strong style="color:#d97706;">分红池 +1U</strong></span></div>
+        <div style="margin-left:240px;">│</div>
+        <div style="margin-left:200px;"><span style="color:#7c3aed">每日结算</span> │</div>
+        <div style="margin-left:240px;">▼</div>
+        <div style="margin-left:100px;"><span style="color:#7c3aed;">平台0.3U + 渠道0.2U + 商务0.2U + 外汇0.3U</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 验收检查清单 ==================== -->
+  <div class="section-title">八、验收检查清单</div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">✅</span> 请逐项确认以下功能</div>
+    <div class="card-body">
+      <table>
+        <tr>
+          <th style="width:40px;">#</th>
+          <th>验收项目</th>
+          <th style="width:100px;">状态</th>
+        </tr>
+        <tr>
+          <td>1</td>
+          <td><strong>商户充值保证金</strong> - 承兑商能成功充入 USDT 到商户池</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td><strong>买 U 全流程</strong> - 下单→锁定→付款→放币→买家收到 USDT（自动扣手续费）</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td><strong>手续费累积</strong> - 每笔订单的手续费正确累积到分红池，不立即分发</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td><strong>批量结算</strong> - 手动或定时触发后，四方按比例收到分润</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td><strong>费率配置</strong> - 后台修改默认费率，新订单使用新费率</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>6</td>
+          <td><strong>商户独立费率</strong> - 为 VIP 商户设置较低费率，验证生效</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>7</td>
+          <td><strong>分润比例配置</strong> - 修改四方比例后结算金额正确</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>8</td>
+          <td><strong>分润地址配置</strong> - 更换收款地址后结算到新地址</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>9</td>
+          <td><strong>外汇池充值</strong> - 外汇平台能成功充入 USDT 到外汇池</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>10</td>
+          <td><strong>外汇出金全流程</strong> - 外汇创建订单→锁定→承兑商付法币→释放 USDT 给承兑商</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>11</td>
+          <td><strong>仲裁流程</strong> - 发起仲裁→冻结→管理员裁决→资金释放到正确方</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>12</td>
+          <td><strong>取消订单</strong> - 取消后资金自动退回原资金池</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>13</td>
+          <td><strong>合约概览</strong> - 后台能查看合约余额、待结算手续费等信息</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+        <tr>
+          <td>14</td>
+          <td><strong>链上查询</strong> - 后台能查询链上商户信息和订单详情</td>
+          <td><span class="badge badge-orange">待验证</span></td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== 安全说明 ==================== -->
+  <div class="section-title">九、安全机制说明</div>
+
+  <div class="card">
+    <div class="card-header"><span class="icon">🔒</span> 智能合约安全保障</div>
+    <div class="card-body">
+      <div class="config-item">
+        <div class="config-icon">🔐</div>
+        <div class="config-info">
+          <h4>仅管理员可操作配置</h4>
+          <p>所有费率修改、地址更换、批量结算等敏感操作，只有合约部署者（管理员）钱包才能调用。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">🧊</div>
+        <div class="config-info">
+          <h4>链上资金冻结</h4>
+          <p>订单锁定后资金在链上冻结，任何人（包括管理员）无法在仲裁前挪用。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">📝</div>
+        <div class="config-info">
+          <h4>全链路可追溯</h4>
+          <p>每一笔锁定、释放、结算操作都有链上交易哈希记录，任何人可在 TRON 区块链浏览器上验证。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">🛡️</div>
+        <div class="config-info">
+          <h4>防重入攻击</h4>
+          <p>合约使用状态检查前置模式，防止恶意合约重入攻击。</p>
+        </div>
+      </div>
+      <div class="config-item">
+        <div class="config-icon">⏱️</div>
+        <div class="config-info">
+          <h4>超时自动取消</h4>
+          <p>订单超时未付款自动取消并退还资金，附带风控机制（多次超时冻结交易权限）。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    OXPAY 智能合约系统 &copy; 2026 &nbsp;|&nbsp; TRON Blockchain &nbsp;|&nbsp; 文档生成日期：2026-04-18
+  </div>
+
+</div>
+</body>
+</html>

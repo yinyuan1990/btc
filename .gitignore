@@ -1,0 +1,43 @@
+# OS / IDE
+.DS_Store
+.vscode/
+*.swp
+*.swo
+
+# Secrets
+.env
+.env.local
+.env.*.local
+!.env.docker
+!.env.docker.bak
+
+# Dependencies & build output
+node_modules/
+vendor/
+.next/
+dist/
+build/
+*.tsbuildinfo
+
+# Archives & large binaries
+*.tar.gz
+*.zip
+*.tgz
+*.sql
+*.pdf
+*.PNG
+*.png
+!web-frontend/public/**/*.png
+!admin-frontend/public/**/*.png
+!forex-admin/public/**/*.png
+
+# Laravel / PHP runtime
+blockchain-project/storage/logs/
+blockchain-project/storage/framework/cache/
+blockchain-project/storage/framework/sessions/
+blockchain-project/storage/framework/views/
+blockchain-project/bootstrap/cache/*.php
+!blockchain-project/bootstrap/cache/.gitignore
+
+# Rust / Tauri build (luminengine)
+luminengine/

@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OXPAY OTC 合约架构分析 — 资金流向 & 实施方案</title>
+<style>
+  :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #e2e8f0; --muted: #94a3b8; --accent: #3b82f6; --green: #22c55e; --red: #ef4444; --orange: #f59e0b; --purple: #a855f7; --cyan: #06b6d4; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; padding: 20px; }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 28px; margin-bottom: 8px; }
+  h2 { font-size: 22px; color: var(--accent); margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 2px solid var(--accent); }
+  h3 { font-size: 18px; color: var(--cyan); margin: 24px 0 12px; }
+  .subtitle { color: var(--muted); margin-bottom: 30px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+  .card-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+  .highlight { background: #1e3a5f; border-left: 4px solid var(--accent); padding: 16px 20px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  .warn { background: #3b2a1a; border-left: 4px solid var(--orange); padding: 16px 20px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  .danger { background: #3b1a1a; border-left: 4px solid var(--red); padding: 16px 20px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  th, td { padding: 10px 14px; text-align: left; border: 1px solid var(--border); }
+  th { background: #0f172a; color: var(--accent); font-weight: 600; }
+  tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; margin: 2px 4px; }
+  .tag-green { background: rgba(34,197,94,0.15); color: var(--green); }
+  .tag-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .tag-orange { background: rgba(245,158,11,0.15); color: var(--orange); }
+  .tag-blue { background: rgba(59,130,246,0.15); color: var(--accent); }
+  .tag-purple { background: rgba(168,85,247,0.15); color: var(--purple); }
+  .flow-box { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0; }
+  .flow-step { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; min-width: 160px; flex: 1; position: relative; }
+  .flow-step .step-num { position: absolute; top: -10px; left: 14px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; padding: 1px 10px; border-radius: 10px; }
+  .flow-arrow { font-size: 24px; color: var(--accent); flex-shrink: 0; }
+  .role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+  .role-card { border-radius: 12px; padding: 20px; }
+  .role-user { background: linear-gradient(135deg, #1e3a5f, #1e293b); border: 1px solid #3b82f6; }
+  .role-merchant { background: linear-gradient(135deg, #1a3b2a, #1e293b); border: 1px solid #22c55e; }
+  .role-platform { background: linear-gradient(135deg, #3b2a1a, #1e293b); border: 1px solid #f59e0b; }
+  .role-icon { font-size: 32px; margin-bottom: 8px; }
+  code { background: #0f172a; padding: 2px 8px; border-radius: 4px; font-family: 'Consolas', monospace; font-size: 14px; color: var(--cyan); }
+  pre { background: #0f172a; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; border: 1px solid var(--border); }
+  pre code { padding: 0; background: none; }
+  .amount { color: var(--green); font-weight: 700; }
+  .fee { color: var(--orange); font-weight: 700; }
+  .pool { display: inline-block; padding: 4px 12px; border-radius: 6px; font-weight: 600; font-size: 13px; }
+  .pool-merchant { background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+  .pool-forex { background: rgba(59,130,246,0.15); color: var(--accent); border: 1px solid rgba(59,130,246,0.3); }
+  .pool-dividend { background: rgba(168,85,247,0.15); color: var(--purple); border: 1px solid rgba(168,85,247,0.3); }
+  .qa { margin: 16px 0; }
+  .qa .q { font-weight: 700; color: var(--orange); margin-bottom: 6px; }
+  .qa .a { padding-left: 16px; border-left: 2px solid var(--border); margin-bottom: 16px; }
+  .svg-diagram { background: var(--card); border-radius: 12px; padding: 24px; margin: 20px 0; overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>OXPAY OTC 合约架构分析</h1>
+<p class="subtitle">资金流向、角色关系、三池模型、实施方案 — 完整解读</p>
+
+<!-- ========== 第一部分：回答你的疑问 ========== -->
+<h2>一、先回答你的核心疑问</h2>
+
+<div class="qa">
+  <div class="q">Q1：客户说换到 TRON 链，是不是只支持 TRON 不支持 BSC？</div>
+  <div class="a">
+    <p><strong>是的。</strong>客户的意思是：整个 OTC 结算系统只走 <strong>TRON 链</strong>（TRC-20 USDT），不走 BSC。</p>
+    <p>OXPAY 文档原文写的是 BSC，但 PDF 里提到"TRON合约 - 保证金池子"，加上客户明确说要 TRON 链合约，说明<strong>最终决策是 TRON</strong>。</p>
+    <p>这意味着：代码里所有 BSC/WeBASE 相关的合约逻辑都废弃，统一用 TRON。合约用 Solidity 写（TVM 兼容 EVM），USDT 地址换成 TRON 上的 TRC-20 USDT。</p>
+  </div>
+
+  <div class="q">Q2：合约只针对承兑商吗？</div>
+  <div class="a">
+    <p><strong>不是。合约是整个资金流的核心，涉及所有角色。</strong></p>
+    <ul>
+      <li><strong>承兑商</strong>：往合约充保证金、接单后锁定 USDT、放币</li>
+      <li><strong>普通用户（买家/卖家）</strong>：通过合约收到 USDT（买U）或通过合约退回 USDT（取消订单）</li>
+      <li><strong>平台（管理员）</strong>：执行仲裁、扣分润手续费、惩罚承兑商</li>
+    </ul>
+    <p>合约就是一个<strong>链上的资金保险箱</strong>：所有 USDT 都通过合约流转，谁也不能跳过合约私自动钱。</p>
+  </div>
+
+  <div class="q">Q3：缺的外汇池、分红池是什么？针对谁的？</div>
+  <div class="a">
+    <p>OXPAY 文档定义了<strong>三个资金池</strong>，当前合约只实现了第一个：</p>
+    <table>
+      <tr><th>资金池</th><th>作用</th><th>针对谁</th><th>当前状态</th></tr>
+      <tr>
+        <td><span class="pool pool-merchant">商户池</span></td>
+        <td>承兑商预先充值 USDT 作为保证金，接单时从中锁定</td>
+        <td>承兑商</td>
+        <td><span class="tag tag-green">已实现</span></td>
+      </tr>
+      <tr>
+        <td><span class="pool pool-forex">外汇池</span></td>
+        <td>外汇平台代用户存入 USDT，用于"卖U/出金"场景</td>
+        <td>外汇平台（合作方）</td>
+        <td><span class="tag tag-red">未实现</span></td>
+      </tr>
+      <tr>
+        <td><span class="pool pool-dividend">分红池</span></td>
+        <td>每笔订单完成时，手续费自动拆分到 4 个地址（平台/渠道/商务/OXPAY）</td>
+        <td>平台各方</td>
+        <td><span class="tag tag-red">未实现</span></td>
+      </tr>
+    </table>
+    <div class="warn">
+      <strong>但是！</strong>如果你们当前的业务场景<strong>没有对接外汇平台</strong>，只是做纯 C2C OTC（用户买U/卖U，承兑商接单），那：
+      <ul style="margin-top:8px">
+        <li><strong>外汇池</strong>：暂时不需要（没有外汇平台对接）</li>
+        <li><strong>分红池</strong>：可以先做<strong>链下分润</strong>（DB记账），后期再升级到链上</li>
+        <li><strong>商户池</strong>：这是<strong>必须的核心</strong>，承兑商的保证金管理和订单锁定/释放</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="q">Q4：承兑商"点位不一样"是什么意思？</div>
+  <div class="a">
+    <p>"点位"就是<strong>手续费率</strong>。不同承兑商可能有不同的费率，比如：</p>
+    <ul>
+      <li>A 承兑商：买入手续费 1%，卖出手续费 0.8%</li>
+      <li>B 承兑商：买入手续费 0.5%，卖出手续费 0.5%</li>
+    </ul>
+    <p>这个<strong>不需要写在合约里</strong>，在后台数据库配置即可。合约负责资金锁定/释放，费率计算在后端 PHP 完成。</p>
+  </div>
+</div>
+
+<!-- ========== 第二部分：三个角色 ========== -->
+<h2>二、三个核心角色</h2>
+
+<div class="role-grid">
+  <div class="role-card role-user">
+    <div class="role-icon">👤</div>
+    <h3 style="color:#3b82f6;margin-top:0">普通用户（会员/买家）</h3>
+    <ul>
+      <li>通过 APP/网页 发起 <strong>"买U"</strong> 或 <strong>"卖U"</strong> 订单</li>
+      <li>线下通过微信/支付宝/银行卡 <strong>付法币</strong> 或 <strong>收法币</strong></li>
+      <li>链上通过 TRON 钱包地址 <strong>收 USDT</strong>（买U场景）</li>
+      <li><strong>不直接跟合约交互</strong>（合约由后端自动调用）</li>
+    </ul>
+  </div>
+
+  <div class="role-card role-merchant">
+    <div class="role-icon">🏪</div>
+    <h3 style="color:#22c55e;margin-top:0">承兑商（商户）</h3>
+    <ul>
+      <li>通过 TronLink 往合约 <strong>充保证金</strong>（最低 1000 USDT）</li>
+      <li>挂单等待系统撮合，接单后合约自动 <strong>锁定对应金额</strong></li>
+      <li>买U场景：收到用户法币后点 <strong>"确认收款放币"</strong></li>
+      <li>卖U场景：线下给用户 <strong>打法币</strong>，然后等待收到 USDT</li>
+      <li>每个承兑商有<strong>不同费率</strong>（后台配置）</li>
+    </ul>
+  </div>
+
+  <div class="role-card role-platform">
+    <div class="role-icon">⚙️</div>
+    <h3 style="color:#f59e0b;margin-top:0">平台（管理员）</h3>
+    <ul>
+      <li>持有合约管理员私钥，可执行 <strong>仲裁/惩罚</strong></li>
+      <li>配置承兑商费率、订单匹配规则</li>
+      <li>处理争议订单，决定资金归属</li>
+      <li>收取<strong>手续费分润</strong></li>
+      <li>自动化系统用平台私钥调合约</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ========== 第三部分：资金流向实例 ========== -->
+<h2>三、一笔交易的完整资金流向（实例）</h2>
+
+<h3>场景：用户买 1000 USDT（承兑商卖U）</h3>
+
+<div class="card">
+  <div class="card-title">前提条件</div>
+  <ul>
+    <li>承兑商 A（钱包地址 TM...abc）已在合约中存入 <span class="amount">5000 USDT</span> 保证金</li>
+    <li>买家小明（钱包地址 TX...xyz）想买 <span class="amount">1000 USDT</span></li>
+    <li>当前汇率：1 USDT = 7.2 CNY</li>
+    <li>承兑商 A 的手续费率：<span class="fee">1%</span></li>
+    <li>平台抽佣：手续费的 <span class="fee">30%</span></li>
+  </ul>
+</div>
+
+<div class="svg-diagram">
+<svg width="1100" height="620" viewBox="0 0 1100 620" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6"/></marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22c55e"/></marker>
+    <marker id="arrow-orange" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#f59e0b"/></marker>
+    <marker id="arrow-red" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#ef4444"/></marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a855f7"/></marker>
+  </defs>
+
+  <!-- Step 1: Merchant deposits -->
+  <rect x="20" y="20" width="240" height="80" rx="12" fill="#1a3b2a" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="140" y="48" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">① 承兑商提前充保证金</text>
+  <text x="140" y="72" text-anchor="middle" fill="#e2e8f0" font-size="12">TronLink → 合约 depositMerchant</text>
+  <text x="140" y="90" text-anchor="middle" fill="#22c55e" font-size="12">5000 USDT</text>
+
+  <!-- Contract box (center) -->
+  <rect x="380" y="140" width="340" height="340" rx="16" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+  <text x="550" y="170" text-anchor="middle" fill="#3b82f6" font-size="16" font-weight="700">TRON 链上合约</text>
+  <text x="550" y="190" text-anchor="middle" fill="#94a3b8" font-size="11">USDTEscrow (部署在 Shasta/主网)</text>
+
+  <!-- Merchant pool inside contract -->
+  <rect x="400" y="210" width="140" height="60" rx="8" fill="rgba(34,197,94,0.1)" stroke="#22c55e" stroke-width="1"/>
+  <text x="470" y="235" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="600">商户池</text>
+  <text x="470" y="255" text-anchor="middle" fill="#e2e8f0" font-size="11">5000 USDT</text>
+
+  <!-- Order locked inside contract -->
+  <rect x="560" y="210" width="140" height="60" rx="8" fill="rgba(239,68,68,0.1)" stroke="#ef4444" stroke-width="1"/>
+  <text x="630" y="235" text-anchor="middle" fill="#ef4444" font-size="12" font-weight="600">订单锁定</text>
+  <text x="630" y="255" text-anchor="middle" fill="#e2e8f0" font-size="11">1000 USDT</text>
+
+  <!-- Fee split inside contract -->
+  <rect x="400" y="290" width="300" height="50" rx="8" fill="rgba(168,85,247,0.1)" stroke="#a855f7" stroke-width="1"/>
+  <text x="550" y="315" text-anchor="middle" fill="#a855f7" font-size="12" font-weight="600">手续费拆分（后端计算）: 10 USDT × 分润比例</text>
+  <text x="550" y="332" text-anchor="middle" fill="#94a3b8" font-size="10">平台 3U + 承兑商 7U（按配置比例）</text>
+
+  <!-- Release inside contract -->
+  <rect x="400" y="360" width="300" height="50" rx="8" fill="rgba(59,130,246,0.1)" stroke="#3b82f6" stroke-width="1"/>
+  <text x="550" y="385" text-anchor="middle" fill="#3b82f6" font-size="12" font-weight="600">释放: releaseUSDT → 买家地址</text>
+  <text x="550" y="402" text-anchor="middle" fill="#e2e8f0" font-size="11">990 USDT (扣除 10U 手续费)</text>
+
+  <!-- Buyer box -->
+  <rect x="840" y="200" width="220" height="80" rx="12" fill="#1e3a5f" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="950" y="228" text-anchor="middle" fill="#3b82f6" font-size="13" font-weight="700">👤 买家 小明</text>
+  <text x="950" y="248" text-anchor="middle" fill="#e2e8f0" font-size="11">收到 990 USDT (链上)</text>
+  <text x="950" y="268" text-anchor="middle" fill="#ef4444" font-size="11">付出 7,200 CNY (线下)</text>
+
+  <!-- Merchant box -->
+  <rect x="840" y="340" width="220" height="80" rx="12" fill="#1a3b2a" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="950" y="368" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">🏪 承兑商 A</text>
+  <text x="950" y="388" text-anchor="middle" fill="#22c55e" font-size="11">收到 7,200 CNY (线下)</text>
+  <text x="950" y="408" text-anchor="middle" fill="#ef4444" font-size="11">保证金减少 1000 USDT</text>
+
+  <!-- Platform box -->
+  <rect x="840" y="480" width="220" height="60" rx="12" fill="#3b2a1a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="950" y="505" text-anchor="middle" fill="#f59e0b" font-size="13" font-weight="700">⚙️ 平台</text>
+  <text x="950" y="525" text-anchor="middle" fill="#e2e8f0" font-size="11">收到 3 USDT 分润</text>
+
+  <!-- Arrows -->
+  <!-- Step 1: merchant to contract -->
+  <line x1="260" y1="60" x2="378" y2="240" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+
+  <!-- Step 2: system lock -->
+  <text x="30" y="175" fill="#ef4444" font-size="13" font-weight="700">② 订单创建</text>
+  <text x="30" y="195" fill="#e2e8f0" font-size="11">后端调 lockUSDT()</text>
+  <text x="30" y="215" fill="#e2e8f0" font-size="11">从商户池锁定 1000U</text>
+  <line x1="200" y1="200" x2="378" y2="240" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow-red)"/>
+
+  <!-- Step 3: offline payment -->
+  <text x="840" y="310" fill="#94a3b8" font-size="11">③ 线下付款 7200 CNY →</text>
+  <line x1="840" y1="275" x2="840" y2="340" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow-orange)"/>
+
+  <!-- Step 4: release to buyer -->
+  <text x="30" y="430" fill="#3b82f6" font-size="13" font-weight="700">④ 承兑商确认收款</text>
+  <text x="30" y="450" fill="#e2e8f0" font-size="11">后端调 releaseUSDT()</text>
+  <text x="30" y="470" fill="#e2e8f0" font-size="11">990 USDT → 买家地址</text>
+  <line x1="700" y1="390" x2="838" y2="240" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Step 5: fee to platform -->
+  <line x1="700" y1="315" x2="838" y2="510" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow-purple)"/>
+  <text x="720" y="440" fill="#a855f7" font-size="11">⑤ 手续费分润 3U</text>
+
+  <!-- Step summary -->
+  <rect x="20" y="530" width="700" height="70" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text x="40" y="555" fill="#f59e0b" font-size="14" font-weight="700">资金计算汇总：</text>
+  <text x="40" y="578" fill="#e2e8f0" font-size="12">订单 1000U → 手续费 1% = 10U → 买家实收 990U → 手续费分配: 平台 3U (30%) + 承兑商 7U (70%)</text>
+  <text x="40" y="595" fill="#94a3b8" font-size="11">承兑商实际消耗: 1000U - 7U = 993U | 获得法币: 7200 CNY | 净利润 ≈ 7U 手续费收入 + 汇率差</text>
+</svg>
+</div>
+
+<!-- Step by step text -->
+<div class="card">
+  <div class="card-title">逐步详解</div>
+  <table>
+    <tr><th>步骤</th><th>谁操作</th><th>做什么</th><th>链上/链下</th><th>合约方法</th></tr>
+    <tr>
+      <td><strong>①</strong></td>
+      <td>承兑商</td>
+      <td>通过 TronLink 往合约充值 5000 USDT 保证金</td>
+      <td><span class="tag tag-blue">链上</span></td>
+      <td><code>depositMerchant(5000e6)</code></td>
+    </tr>
+    <tr>
+      <td><strong>②</strong></td>
+      <td>后端自动</td>
+      <td>用户下单买1000U，后端用平台私钥调合约锁定承兑商1000U</td>
+      <td><span class="tag tag-blue">链上</span></td>
+      <td><code>lockUSDT(orderId, merchant, buyer, 1000e6, 1)</code></td>
+    </tr>
+    <tr>
+      <td><strong>③</strong></td>
+      <td>买家</td>
+      <td>线下通过微信/支付宝给承兑商转 7200 CNY</td>
+      <td><span class="tag tag-orange">线下</span></td>
+      <td>无</td>
+    </tr>
+    <tr>
+      <td><strong>④</strong></td>
+      <td>承兑商 → 后端</td>
+      <td>承兑商在 APP 点"确认收款放币"，后端调合约释放 USDT 给买家</td>
+      <td><span class="tag tag-blue">链上</span></td>
+      <td><code>releaseUSDT(orderId)</code></td>
+    </tr>
+    <tr>
+      <td><strong>⑤</strong></td>
+      <td>后端自动</td>
+      <td>手续费 10U：PHP 后端计算分润 → 记 DB → 定时结算转账给平台</td>
+      <td><span class="tag tag-green">链下(DB)</span></td>
+      <td>后端 ProfitShareService</td>
+    </tr>
+  </table>
+</div>
+
+<div class="warn">
+  <strong>关于手续费/分润的处理方式：</strong><br>
+  当前合约的 <code>releaseUSDT</code> 是把全部金额转给买家。实际应该：
+  <ul style="margin-top:8px">
+    <li><strong>方案A（链下分润，推荐先期）</strong>：合约释放 990U 给买家，10U 手续费留在合约里，后端定期结算</li>
+    <li><strong>方案B（链上分润，后期升级）</strong>：合约 release 时自动拆分到多个地址（需要改合约）</li>
+  </ul>
+</div>
+
+<!-- ========== 第四部分：当前合约 vs 需要的合约 ========== -->
+<h2>四、当前合约能做什么 vs 还缺什么</h2>
+
+<table>
+  <tr><th>功能</th><th>当前合约</th><th>是否够用</th><th>说明</th></tr>
+  <tr>
+    <td>承兑商充保证金</td>
+    <td><code>depositMerchant</code></td>
+    <td><span class="tag tag-green">够用</span></td>
+    <td>最低 1000U，首次自动激活</td>
+  </tr>
+  <tr>
+    <td>承兑商提取保证金</td>
+    <td><code>withdrawMerchant</code></td>
+    <td><span class="tag tag-green">够用</span></td>
+    <td>只能提可用部分，保留最低1000U</td>
+  </tr>
+  <tr>
+    <td>下单锁定 USDT</td>
+    <td><code>lockUSDT</code></td>
+    <td><span class="tag tag-orange">需改</span></td>
+    <td>当前同时 transferFrom 又锁保证金，重复扣款了</td>
+  </tr>
+  <tr>
+    <td>放币给买家</td>
+    <td><code>releaseUSDT</code></td>
+    <td><span class="tag tag-orange">需改</span></td>
+    <td>需要支持扣手续费后放币（不是全额放）</td>
+  </tr>
+  <tr>
+    <td>取消订单退款</td>
+    <td><code>cancelOrder</code></td>
+    <td><span class="tag tag-green">够用</span></td>
+    <td>退回给承兑商</td>
+  </tr>
+  <tr>
+    <td>仲裁</td>
+    <td><code>executeArbitration</code></td>
+    <td><span class="tag tag-green">够用</span></td>
+    <td>管理员决定给买家还是商户</td>
+  </tr>
+  <tr>
+    <td>惩罚承兑商</td>
+    <td><code>penalizeMerchant</code></td>
+    <td><span class="tag tag-green">够用</span></td>
+    <td>扣保证金，不足自动冻结</td>
+  </tr>
+  <tr>
+    <td>链上分润（四方分红）</td>
+    <td>无</td>
+    <td><span class="tag tag-orange">先不做</span></td>
+    <td>先用后端 DB 分润，合约只做锁定/释放</td>
+  </tr>
+  <tr>
+    <td>外汇池</td>
+    <td>无</td>
+    <td><span class="tag tag-orange">看业务</span></td>
+    <td>如果没有对接外汇平台就不需要</td>
+  </tr>
+</table>
+
+<!-- ========== 第五部分：合约 Bug ========== -->
+<h2>五、当前合约的 Bug（必须修）</h2>
+
+<div class="danger">
+<strong>严重 Bug：lockUSDT 重复扣款</strong>
+<p style="margin-top:8px">当前合约的 <code>lockUSDT</code> 做了两件事：</p>
+<ol style="margin-top:4px">
+  <li>从承兑商 <code>transferFrom</code> 转入 USDT 到合约 ← <strong>这是错的</strong></li>
+  <li>增加 <code>lockedDeposit</code> 锁定保证金 ← 这是对的</li>
+</ol>
+<p style="margin-top:8px">承兑商已经通过 <code>depositMerchant</code> 把保证金充到合约里了，<code>lockUSDT</code> 只需要在合约内部标记"锁定"，不应该再从承兑商钱包扣一次钱。</p>
+<p><strong>修复：删除 lockUSDT 里的 transferFrom。</strong></p>
+</div>
+
+<div class="warn">
+<strong>缺陷：releaseUSDT 不支持手续费扣除</strong>
+<p style="margin-top:8px">当前放币是全额转给买家。需要改为：</p>
+<pre><code>// 修改后的逻辑
+uint256 fee = order.amount * feeRate / 10000;  // 后端传入费率
+uint256 netAmount = order.amount - fee;
+usdtToken.transfer(order.buyer, netAmount);    // 净额给买家
+usdtToken.transfer(feeCollector, fee);         // 手续费给平台</code></pre>
+</div>
+
+<!-- ========== 第六部分：实施步骤 ========== -->
+<h2>六、实施步骤</h2>
+
+<table>
+  <tr><th>阶段</th><th>工作内容</th><th>优先级</th></tr>
+  <tr>
+    <td><strong>1. 修合约</strong></td>
+    <td>修 lockUSDT 重复扣款 Bug、releaseUSDT 加手续费扣除、加 feeCollector 地址</td>
+    <td><span class="tag tag-red">P0</span></td>
+  </tr>
+  <tr>
+    <td><strong>2. 部署测试网</strong></td>
+    <td>编译部署到 Shasta 测试网，生成合约地址</td>
+    <td><span class="tag tag-red">P0</span></td>
+  </tr>
+  <tr>
+    <td><strong>3. 覆盖 TronService.php</strong></td>
+    <td>用新版替换旧版，修 triggersmartcontract 签名问题</td>
+    <td><span class="tag tag-red">P0</span></td>
+  </tr>
+  <tr>
+    <td><strong>4. 对接订单流程</strong></td>
+    <td>EscrowOrderService 里接入新 TronService</td>
+    <td><span class="tag tag-red">P0</span></td>
+  </tr>
+  <tr>
+    <td><strong>5. 后台合约配置页</strong></td>
+    <td>管理员可配置合约地址、查看链上状态</td>
+    <td><span class="tag tag-orange">P1</span></td>
+  </tr>
+  <tr>
+    <td><strong>6. 充值监听</strong></td>
+    <td>恢复 TRC-20 充值扫描定时任务</td>
+    <td><span class="tag tag-orange">P1</span></td>
+  </tr>
+  <tr>
+    <td><strong>7. 提现自动执行</strong></td>
+    <td>后台审核通过后自动构建 TRC-20 转账交易</td>
+    <td><span class="tag tag-orange">P1</span></td>
+  </tr>
+</table>
+
+<!-- ========== 第七部分：关于私钥 ========== -->
+<h2>七、关于私钥和部署</h2>
+
+<div class="highlight">
+<strong>部署合约需要一个 TRON 钱包地址 + 私钥</strong>，有两种方式：
+</div>
+
+<table>
+  <tr><th>方式</th><th>说明</th><th>推荐</th></tr>
+  <tr>
+    <td><strong>你提供私钥</strong></td>
+    <td>你给我一个 Shasta 测试网的私钥，我用它部署合约和测试</td>
+    <td><span class="tag tag-green">推荐（测试网）</span></td>
+  </tr>
+  <tr>
+    <td><strong>自动生成</strong></td>
+    <td>我帮你生成一个新的测试网钱包，给你地址和私钥，你自己保管</td>
+    <td><span class="tag tag-green">推荐（测试网）</span></td>
+  </tr>
+</table>
+
+<div class="danger">
+  <strong>主网部署必须由你们自己控制私钥！</strong><br>
+  测试网可以随便玩，主网私钥 = 真金白银，绝对不能泄露给任何人。主网部署建议你们的技术负责人自己操作。
+</div>
+
+<div class="card">
+  <div class="card-title">测试网推荐流程</div>
+  <ol>
+    <li>我帮你<strong>生成一个 Shasta 测试网钱包</strong></li>
+    <li>你去 <a href="https://shasta.tronscan.org/#/tools/trc20-token-faucet" style="color:#3b82f6">Shasta 水龙头</a> 领测试 TRX</li>
+    <li>我帮你<strong>部署合约到 Shasta</strong></li>
+    <li>配置到项目的 <code>.env</code> 里</li>
+    <li>联调测试全流程</li>
+  </ol>
+</div>
+
+</div>
+</body>
+</html>

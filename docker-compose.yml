@@ -1,0 +1,192 @@
+version: '3.8'
+
+services:
+  # ==================== 基础设施 ====================
+  mysql:
+    image: mysql:5.7
+    container_name: otc-mysql
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_DATABASE:-blockchain}
+      MYSQL_USER: ${DB_USERNAME:-otcyouqian}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./blockchain.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/custom.cnf:ro
+    command: --default-authentication-plugin=mysql_native_password
+    networks:
+      - otc-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:6-alpine
+    container_name: otc-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - otc-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB（jenssegers/mongodb 依赖）
+  mongo:
+    image: mongo:4.4
+    container_name: otc-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - otc-network
+
+  # ==================== 对象存储 ====================
+  minio:
+    image: minio/minio:latest
+    container_name: otc-minio
+    restart: unless-stopped
+    ports:
+      - "9100:9000"
+      - "9101:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-otcadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-otcadmin123456}
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - otc-network
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==================== 后端 ====================
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: otc-php
+    restart: unless-stopped
+    volumes:
+      - ./blockchain-project:/var/www/html
+      - php_storage:/var/www/html/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+    env_file:
+      - .env.docker
+    networks:
+      - otc-network
+
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    container_name: otc-nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./blockchain-project:/var/www/html:ro
+      - php_storage:/var/www/html/storage:ro
+    depends_on:
+      - php
+    networks:
+      - otc-network
+
+  # ==================== WebSocket ====================
+  echo-server:
+    build:
+      context: .
+      dockerfile: docker/echo-server/Dockerfile
+    container_name: otc-echo
+    restart: unless-stopped
+    ports:
+      - "6001:6001"
+    depends_on:
+      redis:
+        condition: service_healthy
+      nginx:
+        condition: service_started
+    networks:
+      - otc-network
+
+  # ==================== 前端 ====================
+  web-frontend:
+    build:
+      context: .
+      dockerfile: docker/web-frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api}
+        NEXT_PUBLIC_WEBSOCKET_HOST: ${NEXT_PUBLIC_WEBSOCKET_HOST:-localhost}
+        NEXT_PUBLIC_WEBSOCKET_PORT: ${NEXT_PUBLIC_WEBSOCKET_PORT:-6001}
+        NEXT_PUBLIC_WEBSOCKET_FORCE_TLS: ${NEXT_PUBLIC_WEBSOCKET_FORCE_TLS:-false}
+    container_name: otc-web
+    restart: unless-stopped
+    ports:
+      - "3002:3000"
+    volumes:
+      # 持久化 _next/static：旧 chunk 文件永远保留，避免老客户端 ChunkLoadError 黑屏
+      - web_next_static:/app/.next/static
+    networks:
+      - otc-network
+
+  admin-frontend:
+    build:
+      context: .
+      dockerfile: docker/admin-frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/admin-api}
+    container_name: otc-admin
+    restart: unless-stopped
+    ports:
+      - "3001:80"
+    networks:
+      - otc-network
+
+  forex-admin:
+    build:
+      context: .
+      dockerfile: docker/forex-admin/Dockerfile
+      args:
+        VITE_API_BASE_URL: /admin-api/forex-admin
+    container_name: otc-forex-admin
+    restart: unless-stopped
+    ports:
+      - "3003:80"
+    networks:
+      - otc-network
+
+volumes:
+  mysql_data:
+  redis_data:
+  mongo_data:
+  php_storage:
+  minio_data:
+  web_next_static:
+
+networks:
+  otc-network:
+    driver: bridge

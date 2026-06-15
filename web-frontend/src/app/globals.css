@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* BitWell 深色交易所主题 */
+    --background: 220 30% 6%; /* #0d1421 深蓝黑 */
+    --foreground: 210 15% 95%; /* 主文字 — 提高亮度改善可读性 */
+    --card: 220 25% 12%; /* #1a2332 卡片背景 */
+    --card-foreground: 210 15% 95%;
+    --popover: 220 28% 10%; /* #141b2d */
+    --popover-foreground: 210 15% 95%;
+    --primary: 235 75% 65%; /* #5b6eef 紫蓝主色 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 25% 15%; /* 次要背景 */
+    --secondary-foreground: 210 15% 92%;
+    --muted: 220 20% 18%; /* 边框/分割线 */
+    --muted-foreground: 220 10% 65%; /* 次要文字 — 50%→65% 大幅提高可读性 */
+    --accent: 45 95% 50%; /* #f0b90b 金黄强调 */
+    --accent-foreground: 0 0% 0%;
+    --destructive: 354 85% 62%; /* #f6465d 卖出红 */
+    --destructive-foreground: 0 0% 100%;
+    --success: 160 100% 38%; /* #00c076 买入绿 */
+    --success-foreground: 0 0% 100%;
+    --border: 220 20% 18%;
+    --input: 220 25% 15%;
+    --ring: 235 75% 65%;
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 16px; /* 增大基础字体 */
+  }
+  /* 强制Input/Textarea保持深色背景+浅色文字 */
+  input[type="text"],
+  input[type="tel"],
+  input[type="password"],
+  input[type="email"],
+  input[type="number"],
+  textarea {
+    background-color: hsl(var(--input)) !important;
+    color: hsl(var(--foreground)) !important;
+    font-size: 16px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: hsl(var(--muted-foreground)) !important;
+    font-size: 15px;
+  }
+  /* 增大按钮字体 */
+  button {
+    font-size: 16px;
+  }
+  /* 增大标签字体 */
+  label {
+    font-size: 15px;
+  }
+}
+
+/* 交易相关颜色 */
+.text-buy {
+  color: #00c076;
+}
+.text-sell {
+  color: #f6465d;
+}
+.bg-buy {
+  background-color: #00c076;
+}
+.bg-sell {
+  background-color: #f6465d;
+}
+
+/* 隐藏 number input 的 spinner 按钮 (Chrome/Safari/Firefox) */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* 防止移动端自动缩放 */
+@supports (-webkit-touch-callout: none) {
+  body {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+}
+html {
+  touch-action: manipulation;
+  -ms-touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 渐变按钮 */
+.btn-gradient {
+  background: linear-gradient(135deg, #5b6eef 0%, #8b5cf6 100%);
+}
+
+/* 卡片样式 */
+.card-glass {
+  background: rgba(26, 35, 50, 0.8);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}

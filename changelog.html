@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OXPAY OTC - 开发日志 & Bug修复记录</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; line-height: 1.6; }
+.header { background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460); color: white; padding: 40px 20px; text-align: center; }
+.header h1 { font-size: 28px; margin-bottom: 8px; }
+.header p { opacity: 0.8; font-size: 14px; }
+.stats-bar { display: flex; justify-content: center; gap: 40px; margin-top: 24px; flex-wrap: wrap; }
+.stat-item { text-align: center; }
+.stat-num { font-size: 36px; font-weight: 700; color: #e94560; }
+.stat-label { font-size: 12px; opacity: 0.7; margin-top: 2px; }
+.container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+.section { margin-bottom: 32px; }
+.section-title { font-size: 20px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+.section-title .icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.bug-icon { background: #fff1f0; color: #cf1322; }
+.feat-icon { background: #f0f5ff; color: #1890ff; }
+.module-icon { background: #f6ffed; color: #389e0d; }
+
+.card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 12px; overflow: hidden; }
+.card-header { padding: 16px 20px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.card-header:hover { background: #fafafa; }
+.card-id { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+.bug-id { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+.feat-id { background: #f0f5ff; color: #1890ff; border: 1px solid #91d5ff; }
+.module-id { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.card-title { font-weight: 600; font-size: 15px; flex: 1; }
+.card-date { font-size: 12px; color: #999; white-space: nowrap; }
+.card-body { padding: 0 20px 16px 20px; }
+.card-body p { font-size: 13px; color: #666; margin-bottom: 8px; }
+.card-body .cause { background: #fff7e6; border-left: 3px solid #fa8c16; padding: 8px 12px; border-radius: 0 6px 6px 0; margin: 8px 0; font-size: 13px; }
+.card-body .fix { background: #f6ffed; border-left: 3px solid #52c41a; padding: 8px 12px; border-radius: 0 6px 6px 0; margin: 8px 0; font-size: 13px; }
+.card-body .files { font-size: 12px; color: #999; margin-top: 8px; }
+.card-body .files code { background: #f5f5f5; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+
+.severity { font-size: 11px; padding: 1px 6px; border-radius: 3px; font-weight: 600; margin-left: 8px; }
+.sev-critical { background: #cf1322; color: white; }
+.sev-high { background: #fa541c; color: white; }
+.sev-medium { background: #fa8c16; color: white; }
+.sev-low { background: #1890ff; color: white; }
+
+.timeline { position: relative; padding-left: 24px; }
+.timeline::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: #e8e8e8; }
+.timeline-dot { position: absolute; left: 3px; top: 6px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; }
+.dot-bug { background: #cf1322; }
+.dot-feat { background: #1890ff; }
+.dot-module { background: #389e0d; }
+
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 3px; margin-right: 4px; }
+.tag-backend { background: #f9f0ff; color: #722ed1; }
+.tag-frontend { background: #e6fffb; color: #13c2c2; }
+.tag-admin { background: #fff0f6; color: #eb2f96; }
+.tag-db { background: #fffbe6; color: #d48806; }
+.tag-chain { background: #f0f5ff; color: #2f54eb; }
+
+.summary-table { width: 100%; border-collapse: collapse; }
+.summary-table th, .summary-table td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+.summary-table th { background: #fafafa; font-weight: 600; font-size: 12px; color: #666; }
+.summary-table tr:hover { background: #fafafa; }
+
+footer { text-align: center; padding: 32px; color: #999; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>OXPAY OTC 开发日志</h1>
+  <p>Bug修复 & 新增功能 - 2026年4月17日 ~ 4月20日</p>
+  <div class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-num">18</div>
+      <div class="stat-label">Bug 修复</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">12</div>
+      <div class="stat-label">新增模块</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">12</div>
+      <div class="stat-label">功能优化</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">40+</div>
+      <div class="stat-label">文件修改</div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- ==================== BUG 修复 ==================== -->
+<div class="section">
+  <div class="section-title">
+    <div class="icon bug-icon">🐛</div>
+    Bug 修复记录（累计 18 个）
+  </div>
+
+  <!-- BUG-001 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-001</span>
+      <span class="card-title">外汇池充值提示"充值失败"但USDT已转出</span>
+      <span class="severity sev-critical">严重</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>前端 Axios 全局超时 10 秒，链上操作耗时 10-15 秒，前端超时报错但后端继续执行成功。</div>
+      <div class="fix"><strong>修复：</strong>全局超时提升至 30s；充值接口单独设置 120s 超时；超时时弹窗提示"充值可能已成功，请勿重复操作"。</div>
+      <div class="files"><span class="tag tag-frontend">前端</span> <code>admin-frontend/src/lib/request.ts</code> <code>api/forexPlatform.ts</code> <code>ForexPlatform/List.tsx</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-002 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-002</span>
+      <span class="card-title">释放USDT双重转账（一笔订单转了两次）</span>
+      <span class="severity sev-critical">严重</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>合约释放广播成功但链上 PENDING，系统降级到直接转账，导致重复转账。</div>
+      <div class="fix"><strong>修复：</strong>增加 5 轮 TX 验证（每次 5 秒），仅在确认 REVERT 时降级；PENDING 状态保留已广播 txHash，不再重复转。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <span class="tag tag-chain">链上</span> <code>EscrowOrderService.php::releaseOrder</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-003 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-003</span>
+      <span class="card-title">外汇卖U释放：平台地址转给自己（自转账）</span>
+      <span class="severity sev-critical">严重</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>外汇卖U释放时，直接转账目标设为平台地址，但 transferUsdt 本身就从平台地址发起，导致自己转给自己。</div>
+      <div class="fix"><strong>修复：</strong>外汇卖U释放跳过所有链上转账，USDT 已在平台托管中，仅更新 DB 余额（承兑商 deposit_amount +实际到账）。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <code>EscrowOrderService.php::releaseOrder</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-004 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-004</span>
+      <span class="card-title">承兑商创建买入挂单提示"保证金不足"</span>
+      <span class="severity sev-high">高</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>MerchantService::createListing 对所有类型挂单都检查保证金，但买入挂单承兑商付 CNY 收 USDT，不需要保证金。</div>
+      <div class="fix"><strong>修复：</strong>仅对 TYPE_SELL（承兑商卖U）检查保证金；TYPE_BUY 跳过保证金检查。同步修改匹配逻辑中的冗余检查。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <code>MerchantService.php</code> <code>EscrowOrderService.php</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-005 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-005</span>
+      <span class="card-title">仲裁执行失败：cURL error 7 连接 localhost:5002</span>
+      <span class="severity sev-high">高</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>仲裁代码尝试连接废弃的内部服务 localhost:5002，Docker 容器内不存在该服务。</div>
+      <div class="fix"><strong>修复：</strong>仲裁流程改为直接调用本地 EscrowOrderService，去除外部 HTTP 调用。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <code>EscrowOrderService.php::executeArbitration</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-006 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-006</span>
+      <span class="card-title">仲裁不扣手续费</span>
+      <span class="severity sev-high">高</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>executeArbitration 中没有调用 calculateFee，手续费始终为 0。</div>
+      <div class="fix"><strong>修复：</strong>仲裁释放与 releaseOrder 逻辑对齐，加入手续费计算和扣除。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <code>EscrowOrderService.php::executeArbitration</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-007 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-007</span>
+      <span class="card-title">外汇卖U订单缺少会员收款信息参数</span>
+      <span class="severity sev-high">高</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>外汇卖U API 没有接收会员的银行卡/支付宝/微信收款信息，承兑商不知道 CNY 往哪付。</div>
+      <div class="fix"><strong>修复：</strong>DB 新增 seller_name/account/bank/qr_code 四字段；API 新增必填参数；订单详情返回 sellerPayment 数据。</div>
+      <div class="files"><span class="tag tag-db">数据库</span> <span class="tag tag-backend">后端</span> <code>ForexApiController.php</code> <code>OrderController.php</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-008 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-008</span>
+      <span class="card-title">外汇卖U承兑商无法确认付款</span>
+      <span class="severity sev-high">高</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>confirmPaid 只允许 member_id 用户确认，但外汇卖U中承兑商才是 CNY 付款方（member_id=0）。</div>
+      <div class="fix"><strong>修复：</strong>区分买U/卖U场景：买U由会员确认；外汇卖U由承兑商确认。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <code>OrderController.php::confirmPaid</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-009 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-009</span>
+      <span class="card-title">承兑商订单页无自动刷新，新订单看不到</span>
+      <span class="severity sev-medium">中</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>useMerchantOrders 没有 refetchInterval，必须手动刷新页面。</div>
+      <div class="fix"><strong>修复：</strong>添加 refetchInterval: 10000（10 秒自动轮询）。</div>
+      <div class="files"><span class="tag tag-frontend">前端</span> <code>web-frontend/src/hooks/api/merchant.ts</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-010 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-010</span>
+      <span class="card-title">承兑商前端无收款方式管理入口</span>
+      <span class="severity sev-medium">中</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>承兑商"我的"页面菜单缺少"收款方式"入口；原链接指向会员页面用的是不同 API。</div>
+      <div class="fix"><strong>修复：</strong>统一使用 user_payments 表；在承兑商"我的"菜单中增加"收款方式"入口。后端 getMerchantPaymentMethods 改为读 user_payments 表。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <span class="tag tag-frontend">前端</span> <code>MerchantPaymentMethodController.php</code> <code>profile/page.tsx</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-011 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-011</span>
+      <span class="card-title">编辑挂单收款方式不生效（始终是银行卡）</span>
+      <span class="severity sev-medium">中</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>前端编辑挂单时参数包在 data:{} 嵌套对象里，hook 期望扁平结构，payment_method 从未传到后端。</div>
+      <div class="fix"><strong>修复：</strong>去掉 data 嵌套，直接传 { id, payment_method, price, ... }。</div>
+      <div class="files"><span class="tag tag-frontend">前端</span> <code>merchant/listing/page.tsx</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-012 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-012</span>
+      <span class="card-title">承兑商挂单单价不能输入小数点</span>
+      <span class="severity sev-medium">中</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>Input type="number" 在部分移动端浏览器不支持小数键盘。</div>
+      <div class="fix"><strong>修复：</strong>改为 type="text" + inputMode="decimal"；Zod 验证增加 !isNaN 校验。</div>
+      <div class="files"><span class="tag tag-frontend">前端</span> <code>merchant/listing/page.tsx</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-013 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-013</span>
+      <span class="card-title">外汇平台 TRX 余额显示 10,000,000（应为 10）</span>
+      <span class="severity sev-medium">中</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>链上返回 SUN 单位（1 TRX = 1,000,000 SUN），前端没有转换。</div>
+      <div class="fix"><strong>修复：</strong>poolInfo 接口将 rawTrx/rawUsdt 从 SUN 转换为人类可读单位。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <code>ForexPlatformController.php::poolInfo</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-014 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-014</span>
+      <span class="card-title">管理后台仲裁弹窗白字看不见</span>
+      <span class="severity sev-low">低</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>Modal 内文本颜色为白色，背景也是白色。</div>
+      <div class="fix"><strong>修复：</strong>修复 admin-frontend CSS，Modal/Textarea 文字颜色设为深色。</div>
+      <div class="files"><span class="tag tag-admin">管理端</span> <code>admin-frontend/src/index.css</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-015 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-015</span>
+      <span class="card-title">对账页哈希链接跳转错误</span>
+      <span class="severity sev-low">低</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>链上哈希链接指向错误的区块链浏览器路径。</div>
+      <div class="fix"><strong>修复：</strong>统一使用 shasta.tronscan.org 并修正 URL 拼接。</div>
+      <div class="files"><span class="tag tag-admin">管理端</span> <code>ForexPlatform/Reconciliation.tsx</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-016 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-016</span>
+      <span class="card-title">订单详情 TXID 白色背景不清晰</span>
+      <span class="severity sev-low">低</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>TXID 文字颜色在白色背景上可读性差。</div>
+      <div class="fix"><strong>修复：</strong>TXID 区域加灰色背景底色和边框，文字改为深灰色。</div>
+      <div class="files"><span class="tag tag-frontend">前端</span> <code>order/[id]/page.tsx</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-017 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-017</span>
+      <span class="card-title">forex-test.html 签名验证失败（null 参数问题）</span>
+      <span class="severity sev-medium">中</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>seller_qr_code=null 参与签名时，JS 的 encodeURIComponent(null)="null"，PHP 的 http_build_query 为空字符串，签名不一致。</div>
+      <div class="fix"><strong>修复：</strong>发送前过滤掉 null/undefined/空字符串参数。</div>
+      <div class="files"><span class="tag tag-frontend">前端</span> <code>forex-test.html::apiCall</code></div>
+    </div>
+  </div>
+
+  <!-- BUG-018 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id bug-id">BUG-018</span>
+      <span class="card-title">订单管理"来源"列全部显示"外汇"无法区分平台</span>
+      <span class="severity sev-low">低</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <div class="cause"><strong>原因：</strong>来源字段只区分 C2C/外汇，不显示具体外汇平台名称。</div>
+      <div class="fix"><strong>修复：</strong>后端返回 forex_platform_name；前端显示具体平台名称并支持按来源筛选。</div>
+      <div class="files"><span class="tag tag-backend">后端</span> <span class="tag tag-admin">管理端</span> <code>OrderManageController.php</code> <code>Order/List.tsx</code></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 新增模块 ==================== -->
+<div class="section">
+  <div class="section-title">
+    <div class="icon module-icon">📦</div>
+    新增模块
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-001</span>
+      <span class="card-title">外汇平台对接模块</span>
+      <span class="card-date">2026-04-18</span>
+    </div>
+    <div class="card-body">
+      <p>完整的外汇平台 API 对接，包括：签名验证、买U/卖U订单创建、确认付款、查询状态、取消订单、获取汇率。</p>
+      <p>新增 forex_platforms、forex_pool_records 表，支持外汇池充值、余额管理。</p>
+      <div class="files"><span class="tag tag-db">数据库</span> <span class="tag tag-backend">后端</span> <code>ForexApiController.php</code> 5个API接口</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-002</span>
+      <span class="card-title">异常转账管理模块</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <p>链上转账失败自动记录到 transfer_failures 表；管理后台提供专属页面查看、重试、手动处理。</p>
+      <div class="files"><span class="tag tag-db">数据库</span> <span class="tag tag-backend">后端</span> <span class="tag tag-admin">管理端</span> <code>TransferFailureController.php</code> <code>TransferFailures.tsx</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-003</span>
+      <span class="card-title">外汇平台对账模块</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <p>管理后台外汇平台对账页面：买U/卖U统计、充值记录、资金流向（含链上地址链接）、订单明细。</p>
+      <div class="files"><span class="tag tag-backend">后端</span> <span class="tag tag-admin">管理端</span> <code>ForexPlatformController.php::reconciliation</code> <code>Reconciliation.tsx</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-004</span>
+      <span class="card-title">资产审计模块</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <p>管理后台资产审计页面：对比链上余额与数据库预期，检测过多转账或资金差异。</p>
+      <div class="files"><span class="tag tag-backend">后端</span> <span class="tag tag-admin">管理端</span> <code>AssetAuditController.php</code> <code>AssetAudit.tsx</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-005</span>
+      <span class="card-title">外汇平台模拟器</span>
+      <span class="card-date">2026-04-19</span>
+    </div>
+    <div class="card-body">
+      <p>独立 HTML 测试页面，模拟外汇平台调用全部 API：配置、买U、卖U（含会员收款信息）、确认付款、查询、取消、获取汇率。</p>
+      <div class="files"><span class="tag tag-frontend">前端</span> <code>forex-test.html</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-006</span>
+      <span class="card-title">部署文档</span>
+      <span class="card-date">2026-04-20</span>
+    </div>
+    <div class="card-body">
+      <p>完整部署 MD 文档：服务器信息、架构概览、后端/Admin前端/Web前端分别部署步骤、常用运维命令。</p>
+      <div class="files"><code>DEPLOY.md</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-007</span>
+      <span class="card-title">智能合约模块（OXPAYEscrow）</span>
+      <span class="card-date">2026-04-17</span>
+    </div>
+    <div class="card-body">
+      <p>全新开发 TRON TRC-20 USDT 托管智能合约 OXPAYEscrow.sol，实现：承兑商保证金充值（depositMerchant）、外汇池锁仓（lockFromForexPool）、锁定/释放/退还 USDT、承兑商提现等全部链上逻辑。</p>
+      <div class="files"><span class="tag tag-chain">合约</span> <code>OXPAYEscrow.sol</code> <code>USDTEscrow-Complete.sol</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-008</span>
+      <span class="card-title">合约部署与配置管理</span>
+      <span class="card-date">2026-04-17</span>
+    </div>
+    <div class="card-body">
+      <p>管理后台合约配置页面：支持合约地址、平台钱包地址、区块链网络等核心参数的查看与修改。后端 ContractConfigController 提供 API。</p>
+      <div class="files"><span class="tag tag-backend">后端</span> <span class="tag tag-admin">管理端</span> <code>ContractConfigController.php</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-009</span>
+      <span class="card-title">合约总览与交易记录</span>
+      <span class="card-date">2026-04-18</span>
+    </div>
+    <div class="card-body">
+      <p>管理后台合约总览页面：展示合约余额、交易笔数、承兑商/外汇平台维度的统计指标。合约交易记录页面：展示全部链上交易明细及链上 TXID 链接。</p>
+      <div class="files"><span class="tag tag-backend">后端</span> <span class="tag tag-admin">管理端</span> <code>ContractController.php</code> <code>Overview.tsx</code> <code>Transactions.tsx</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-010</span>
+      <span class="card-title">区块链服务层</span>
+      <span class="card-date">2026-04-17</span>
+    </div>
+    <div class="card-body">
+      <p>后端区块链服务架构：工厂模式（BlockchainServiceFactory）支持多链扩展、TRON 链合约交互服务（TronContractService/V2）、BSC 预留接口，封装合约调用、余额查询、交易监听等全部链上操作。</p>
+      <div class="files"><span class="tag tag-backend">后端</span> <code>BlockchainServiceFactory.php</code> <code>TronContractService.php</code> <code>TronContractServiceV2.php</code> <code>BSCContractService.php</code> <code>ContractService.php</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-011</span>
+      <span class="card-title">外汇平台管理模块</span>
+      <span class="card-date">2026-04-18</span>
+    </div>
+    <div class="card-body">
+      <p>管理后台外汇平台管理页面：平台列表（含API密钥、费率、状态管理）、外汇池地址分配、余额显示（USDT/TRX）、充值记录、启停控制。</p>
+      <div class="files"><span class="tag tag-backend">后端</span> <span class="tag tag-admin">管理端</span> <code>ForexPlatformController.php</code> <code>ForexPlatform/List.tsx</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-id module-id">MOD-012</span>
+      <span class="card-title">C2C 撮合引擎</span>
+      <span class="card-date">2026-04-17</span>
+    </div>
+    <div class="card-body">
+      <p>全新开发 C2C 订单撮合引擎：根据挂单（买/卖）自动匹配，支持分布式锁（Redis + DB lockForUpdate）防止并发超卖，费率计算、自动创建 EscrowOrder、超时自动取消。</p>
+      <div class="files"><span class="tag tag-backend">后端</span> <code>EscrowOrderService.php</code> <code>OrderController.php</code> <code>MatchingService.php</code></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 功能优化 ==================== -->
+<div class="section">
+  <div class="section-title">
+    <div class="icon feat-icon">✨</div>
+    功能优化
+  </div>
+
+  <table class="summary-table card">
+    <thead>
+      <tr>
+        <th style="width:50px">#</th>
+        <th>优化内容</th>
+        <th style="width:80px">类型</th>
+        <th style="width:90px">日期</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="card-id feat-id">OPT-01</span></td>
+        <td>外汇卖U订单：承兑商可看到会员收款信息（银行卡/支付宝/微信）并确认付款</td>
+        <td><span class="tag tag-frontend">前端</span></td>
+        <td>04-20</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-02</span></td>
+        <td>外汇池充值：增加 QR 码和地址复制按钮</td>
+        <td><span class="tag tag-admin">管理端</span></td>
+        <td>04-19</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-03</span></td>
+        <td>外汇池充值并发保护：Cache Lock + DB 事务 + lockForUpdate</td>
+        <td><span class="tag tag-backend">后端</span></td>
+        <td>04-19</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-04</span></td>
+        <td>合约总览页面增加外汇平台维度统计指标</td>
+        <td><span class="tag tag-admin">管理端</span></td>
+        <td>04-19</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-05</span></td>
+        <td>管理后台左侧菜单固定 + 独立滚动</td>
+        <td><span class="tag tag-admin">管理端</span></td>
+        <td>04-19</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-06</span></td>
+        <td>手续费支持按承兑商/外汇平台单独配置费率</td>
+        <td><span class="tag tag-backend">后端</span></td>
+        <td>04-19</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-07</span></td>
+        <td>订单列表释放后自动刷新 + 防重复点击</td>
+        <td><span class="tag tag-frontend">前端</span></td>
+        <td>04-19</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-08</span></td>
+        <td>承兑商订单列表 10 秒自动轮询</td>
+        <td><span class="tag tag-frontend">前端</span></td>
+        <td>04-20</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-09</span></td>
+        <td>收款方式统一：承兑商和会员共用 user_payments 表，一处管理</td>
+        <td><span class="tag tag-backend">后端</span></td>
+        <td>04-20</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-10</span></td>
+        <td>对账页卖U资金流向标注"DB记账"，区分有无链上交易</td>
+        <td><span class="tag tag-admin">管理端</span></td>
+        <td>04-20</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-11</span></td>
+        <td>仲裁执行也加入双重转账保护和失败记录</td>
+        <td><span class="tag tag-backend">后端</span></td>
+        <td>04-19</td>
+      </tr>
+      <tr>
+        <td><span class="card-id feat-id">OPT-12</span></td>
+        <td>承兑商"我的"页面增加收款方式入口</td>
+        <td><span class="tag tag-frontend">前端</span></td>
+        <td>04-20</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ==================== 数据库变更 ==================== -->
+<div class="section">
+  <div class="section-title">
+    <div class="icon" style="background:#fffbe6;color:#d48806;">🗃️</div>
+    数据库变更
+  </div>
+
+  <table class="summary-table card">
+    <thead>
+      <tr>
+        <th>迁移文件</th>
+        <th>变更内容</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>2026_04_18_000001</code></td>
+        <td>新增 forex_platforms、forex_pool_records、fee_settlement_logs 表；escrow_orders 增加 forex_order_id、forex_wallet、source、pool_type、on_chain_fee 等字段</td>
+      </tr>
+      <tr>
+        <td><code>2026_04_18_000002</code></td>
+        <td>escrow_orders 增加 forex_platform_id、member_pay_info</td>
+      </tr>
+      <tr>
+        <td><code>2026_04_19_000001</code></td>
+        <td>forex_platforms 增加 tron_address、tron_private_key、pool_balance、total_deposited</td>
+      </tr>
+      <tr>
+        <td><code>2026_04_19_200001</code></td>
+        <td>新增 transfer_failures 表（异常转账记录）</td>
+      </tr>
+      <tr>
+        <td><code>2026_04_19_210001</code></td>
+        <td>deposit_records 增加 contract_tx_hash</td>
+      </tr>
+      <tr>
+        <td><code>2026_04_20_120001</code></td>
+        <td>escrow_orders 增加 seller_name、seller_account、seller_bank、seller_qr_code</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+</div>
+
+<footer>
+  OXPAY OTC 开发日志 · 生成于 2026-04-20 · 累计修复 18 个 Bug · 新增 12 个模块 · 12 项功能优化
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OTC 买卖U业务逻辑说明</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f7fa; color: #333; line-height: 1.8; }
+  .container { max-width: 960px; margin: 0 auto; padding: 30px 20px; }
+  h1 { text-align: center; font-size: 26px; color: #1a1a2e; margin-bottom: 8px; }
+  .subtitle { text-align: center; color: #888; font-size: 14px; margin-bottom: 40px; }
+  .section { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 30px; overflow: hidden; }
+  .section-header { padding: 18px 24px; font-size: 18px; font-weight: 700; color: #fff; }
+  .section-header.buy { background: linear-gradient(135deg, #2ecc71, #27ae60); }
+  .section-header.sell { background: linear-gradient(135deg, #e67e22, #d35400); }
+  .section-header.agent { background: linear-gradient(135deg, #3498db, #2980b9); }
+  .section-header.config { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+  .section-body { padding: 24px; }
+  .step-list { counter-reset: step; padding-left: 0; list-style: none; }
+  .step-list li { position: relative; padding: 12px 16px 12px 56px; margin-bottom: 8px; background: #f8f9fa; border-radius: 8px; border-left: 3px solid #ddd; }
+  .step-list li::before { counter-increment: step; content: counter(step); position: absolute; left: 16px; top: 12px; width: 28px; height: 28px; background: #e0e0e0; color: #555; border-radius: 50%; text-align: center; line-height: 28px; font-size: 13px; font-weight: 700; }
+  .step-list.buy li { border-left-color: #2ecc71; }
+  .step-list.buy li::before { background: #2ecc71; color: #fff; }
+  .step-list.sell li { border-left-color: #e67e22; }
+  .step-list.sell li::before { background: #e67e22; color: #fff; }
+  .example-box { background: #fefce8; border: 1px solid #fde68a; border-radius: 10px; padding: 20px 24px; margin: 20px 0; }
+  .example-box h4 { color: #92400e; margin-bottom: 12px; font-size: 15px; }
+  .calc { font-family: "SF Mono", "Fira Code", "Consolas", monospace; background: #1a1a2e; color: #e0e0e0; border-radius: 8px; padding: 18px 22px; margin: 12px 0; font-size: 14px; line-height: 2; }
+  .calc .label { color: #888; }
+  .calc .val { color: #5dade2; font-weight: 600; }
+  .calc .val2 { color: #2ecc71; font-weight: 600; }
+  .calc .val3 { color: #e67e22; font-weight: 600; }
+  .calc .highlight { color: #f1c40f; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  table th, table td { padding: 10px 14px; border: 1px solid #e5e7eb; text-align: center; font-size: 14px; }
+  table th { background: #f3f4f6; font-weight: 600; color: #374151; }
+  table td { background: #fff; }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; margin-right: 4px; }
+  .tag-green { background: #d1fae5; color: #065f46; }
+  .tag-orange { background: #ffedd5; color: #9a3412; }
+  .tag-blue { background: #dbeafe; color: #1e40af; }
+  .tag-purple { background: #ede9fe; color: #5b21b6; }
+  .tag-gray { background: #f3f4f6; color: #374151; }
+  .note { background: #eff6ff; border-left: 4px solid #3b82f6; padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 16px 0; font-size: 14px; color: #1e40af; }
+  .warn { background: #fef2f2; border-left: 4px solid #ef4444; padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 16px 0; font-size: 14px; color: #991b1b; }
+  .flow-diagram { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 20px 0; }
+  .flow-node { padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; text-align: center; min-width: 80px; }
+  .flow-arrow { font-size: 20px; color: #9ca3af; }
+  .flow-member { background: #dbeafe; color: #1e40af; border: 2px solid #93c5fd; }
+  .flow-merchant { background: #d1fae5; color: #065f46; border: 2px solid #6ee7b7; }
+  .flow-platform { background: #ede9fe; color: #5b21b6; border: 2px solid #c4b5fd; }
+  .flow-agent { background: #ffedd5; color: #9a3412; border: 2px solid #fdba74; }
+  .profit-bar { display: flex; height: 36px; border-radius: 8px; overflow: hidden; margin: 12px 0; font-size: 12px; font-weight: 600; }
+  .profit-bar > div { display: flex; align-items: center; justify-content: center; color: #fff; }
+  .divider { border: none; border-top: 1px dashed #e5e7eb; margin: 24px 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>OTC 买卖U 业务逻辑说明</h1>
+<p class="subtitle">版本 v3.0 · 2026年4月21日 · 内部确认文档</p>
+
+<!-- ==================== 汇率体系 ==================== -->
+<div class="section">
+  <div class="section-header" style="background: linear-gradient(135deg, #0f766e, #14b8a6);">〇、汇率体系说明（核心概念）</div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom: 12px;">系统中有三层汇率</h3>
+    <table>
+      <thead>
+        <tr><th>汇率</th><th>谁决定</th><th>示例值</th><th>用途</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag" style="background:#cffafe;color:#0e7490;">① 实时汇率</span></td>
+          <td>市场行情（自动获取）</td>
+          <td><strong>6.84</strong> CNY/U</td>
+          <td>基准汇率，用于最终换算扣多少U</td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-green">② 外汇平台买入价</span></td>
+          <td>外汇平台后台设置</td>
+          <td><strong>7.11</strong> CNY/U</td>
+          <td>会员<strong>买U</strong>时看到的价格（高于实时）</td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-orange">③ 外汇平台卖出价</span></td>
+          <td>外汇平台后台设置</td>
+          <td><strong>6.74</strong> CNY/U</td>
+          <td>会员<strong>卖U</strong>时的结算价格（低于实时）</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="note" style="margin-top:20px;">
+      <strong>利润从哪里来？</strong><br>
+      利润 = 外汇平台设置的展示/结算汇率 与 实时汇率之间的<strong>价差</strong>。<br>
+      买U时：展示价 &gt; 实时价 → 会员多付的钱换成U就是利润<br>
+      卖U时：结算价 &lt; 实时价 → 会员少收的钱换成U就是利润
+    </div>
+
+    <h3 style="margin: 24px 0 12px;">外汇平台设置汇率的两种方式（请确认选用哪种）</h3>
+
+    <div class="two-col">
+      <div style="background:#f0fdf4;border:2px solid #86efac;border-radius:10px;padding:18px;">
+        <h4 style="color:#166534;margin-bottom:10px;">方式A：百分比浮动（推荐）</h4>
+        <div class="calc" style="font-size:13px;">
+          <span class="label">买入展示汇率</span><br>
+          <span class="val2">= 实时汇率 × (1 + 上浮比例)</span><br>
+          <span class="val2">= 6.84 × (1 + 3.95%)</span><br>
+          <span class="highlight">= 7.11</span><br><br>
+          <span class="label">卖出结算汇率</span><br>
+          <span class="val3">= 实时汇率 × (1 − 下浮比例)</span><br>
+          <span class="val3">= 6.84 × (1 − 1.46%)</span><br>
+          <span class="highlight">= 6.74</span>
+        </div>
+        <p style="font-size:13px;color:#166534;margin-top:10px;">
+          ✅ 实时汇率变动时，展示价<strong>自动跟随</strong>变动<br>
+          ✅ 利润率稳定，不用频繁调整<br>
+          后台只需设置：上浮比例 %、下浮比例 %
+        </p>
+      </div>
+      <div style="background:#fefce8;border:2px solid #fde68a;border-radius:10px;padding:18px;">
+        <h4 style="color:#92400e;margin-bottom:10px;">方式B：固定汇率</h4>
+        <div class="calc" style="font-size:13px;">
+          <span class="label">买入展示汇率</span><br>
+          <span class="val2">= 后台直接填入</span><br>
+          <span class="highlight">= 7.11</span><br><br>
+          <span class="label">卖出结算汇率</span><br>
+          <span class="val3">= 后台直接填入</span><br>
+          <span class="highlight">= 6.74</span>
+        </div>
+        <p style="font-size:13px;color:#92400e;margin-top:10px;">
+          ⚠️ 实时汇率变动时，展示价<strong>不变</strong><br>
+          ⚠️ 需要人工跟着市场行情调整<br>
+          ⚠️ 如果实时汇率涨超设置价，利润变负<br>
+          后台需设置：买入固定价、卖出固定价
+        </p>
+      </div>
+    </div>
+
+    <div class="warn" style="margin-top:20px;">
+      <strong>请客户确认：</strong>选用 方式A（百分比浮动）还是 方式B（固定汇率）？<br>
+      推荐方式A，可避免汇率波动导致利润异常。
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== 两种业务模式 ==================== -->
+<div class="section">
+  <div class="section-header" style="background: linear-gradient(135deg, #7c3aed, #a855f7);">〇-2、两种业务模式总览</div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom: 16px;">系统支持两种模式，核心算法完全一致，区别在于会员来源和U的来源</h3>
+
+    <div class="two-col">
+      <div style="background:#eff6ff;border:2px solid #93c5fd;border-radius:10px;padding:18px;">
+        <h4 style="color:#1e40af;margin-bottom:10px;">模式A：外汇平台对接</h4>
+        <ul style="padding-left: 18px; font-size: 14px; line-height: 2;">
+          <li><strong>会员来源：</strong>外汇平台的用户</li>
+          <li><strong>买U时 U来源：</strong>承兑商冻结资产</li>
+          <li><strong>卖U时 U来源：</strong>外汇平台先转入OXPay</li>
+          <li><strong>汇率设置：</strong>外汇平台后台独立设置上浮/下浮</li>
+          <li><strong>分润规则：</strong>与C2C相同</li>
+        </ul>
+      </div>
+      <div style="background:#f0fdf4;border:2px solid #86efac;border-radius:10px;padding:18px;">
+        <h4 style="color:#166534;margin-bottom:10px;">模式B：C2C（平台自有会员）</h4>
+        <ul style="padding-left: 18px; font-size: 14px; line-height: 2;">
+          <li><strong>会员来源：</strong>平台自己的注册用户</li>
+          <li><strong>买U时 U来源：</strong>承兑商冻结资产（同上）</li>
+          <li><strong>卖U时 U来源：</strong>会员自己账户持有的U</li>
+          <li><strong>汇率设置：</strong>平台后台设置上浮/下浮（独立配置）</li>
+          <li><strong>分润规则：</strong>与外汇平台模式相同</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="note" style="margin-top:20px;">
+      <strong>核心区别只有一个：</strong>卖U时U从哪来？<br>
+      · 外汇平台模式 → 外汇平台先把U转到OXPay，系统再锁定<br>
+      · C2C模式 → 会员自己账户里有U，系统直接从会员账户锁定<br><br>
+      <strong>其余完全一致：</strong>汇率计算方式、利润公式、分润比例、代理体系 — 全部相同。
+    </div>
+
+    <table style="margin-top:20px;">
+      <thead>
+        <tr><th></th><th style="color:#1e40af;">外汇平台模式</th><th style="color:#166534;">C2C模式</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>会员身份</strong></td><td>外汇平台用户</td><td>平台自有注册用户</td></tr>
+        <tr><td><strong>买U — 会员付钱给</strong></td><td>承兑商</td><td>承兑商（相同）</td></tr>
+        <tr><td><strong>买U — U从哪扣</strong></td><td>承兑商冻结资产</td><td>承兑商冻结资产（相同）</td></tr>
+        <tr><td><strong>买U — U到哪去</strong></td><td>外汇平台账户</td><td>会员OXPay账户</td></tr>
+        <tr><td><strong>卖U — U从哪来</strong></td><td style="color:#dc2626;font-weight:600;">外汇平台转入OXPay</td><td style="color:#dc2626;font-weight:600;">会员自己账户锁定</td></tr>
+        <tr><td><strong>卖U — 法币给谁</strong></td><td>承兑商 → 会员</td><td>承兑商 → 会员（相同）</td></tr>
+        <tr><td><strong>卖U — U释放给</strong></td><td>承兑商</td><td>承兑商（相同）</td></tr>
+        <tr><td><strong>汇率计算</strong></td><td>实时汇率 × 上浮/下浮</td><td>实时汇率 × 上浮/下浮（相同）</td></tr>
+        <tr><td><strong>利润分配</strong></td><td>承兑商/总代/上级/平台</td><td>承兑商/总代/上级/平台（相同）</td></tr>
+        <tr><td><strong>上浮/下浮配置</strong></td><td>外汇平台独立设置</td><td>平台（C2C）独立设置</td></tr>
+      </tbody>
+    </table>
+
+  </div>
+</div>
+
+<!-- ==================== 外汇平台 买U ==================== -->
+<div class="section">
+  <div class="section-header buy">一、会员买U逻辑（外汇平台 & C2C 通用）</div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom: 12px;">📌 核心流程</h3>
+    <ol class="step-list buy">
+      <li>会员发起<strong>买入 U</strong> 请求，输入购买数量（如 100U）</li>
+      <li>系统根据<strong>实时汇率 + 上浮比例</strong>（后台可配置）计算展示汇率，会员看到的单价为<strong>上浮后汇率</strong></li>
+      <li>系统根据金额、收款方式<strong>匹配承兑商</strong>，锁定订单</li>
+      <li>会员按展示价格<strong>支付法币（CNY）给承兑商</strong></li>
+      <li>承兑商确认收款后，系统按<strong>实时汇率</strong>换算实际应扣U数量，从承兑商冻结资产中扣除</li>
+      <li>释放 <strong>100U</strong> 给会员（外汇平台模式→外汇平台账户 / C2C模式→会员OXPay账户）</li>
+      <li>剩余差价U按比例<strong>分润给各方</strong></li>
+    </ol>
+
+    <div class="flow-diagram">
+      <div class="flow-node flow-member">会员<br><small>支付 711 CNY</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node flow-merchant">承兑商<br><small>收 711 CNY<br>扣 103.95U</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node flow-member">会员<br><small>得 100U</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:#fef3c7;color:#92400e;border:2px solid #fcd34d;">利润 3.95U<br><small>多方分润</small></div>
+    </div>
+
+    <div class="example-box">
+      <h4>📊 完整计算示例（含汇率推导）</h4>
+      <div class="calc">
+        <span class="label">【已知条件】</span><br>
+        <span class="label">购买数量：</span><span class="val">100 U</span><br>
+        <span class="label">实时汇率（市场）：</span><span class="val">6.84 CNY/U</span><br>
+        <span class="label">外汇平台设置上浮比例：</span><span class="val3">3.95%</span><br>
+        <hr style="border-color:#333;margin:8px 0;">
+        <span class="label">【第一步：算展示汇率】</span><br>
+        <span class="label">展示汇率 = 实时汇率 × (1 + 上浮比例)</span><br>
+        <span class="val2">= 6.84 × (1 + 3.95%) = 6.84 × 1.0395</span><br>
+        <span class="highlight">= 7.11 CNY/U</span>（会员看到的价格）<br>
+        <hr style="border-color:#333;margin:8px 0;">
+        <span class="label">【第二步：算会员付多少钱】</span><br>
+        <span class="label">会员应付法币 = 购买数量 × 展示汇率</span><br>
+        <span class="highlight">= 100 × 7.11 = 711 CNY</span><br>
+        <hr style="border-color:#333;margin:8px 0;">
+        <span class="label">【第三步：按实时汇率换算实际扣U】</span><br>
+        <span class="label">承兑商实际扣U = 会员付的法币 ÷ 实时汇率</span><br>
+        <span class="highlight">= 711 ÷ 6.84 = 103.9474 U</span><br>
+        <hr style="border-color:#333;margin:8px 0;">
+        <span class="label">【第四步：算利润】</span><br>
+        <span class="label">释放给会员：</span><span class="val2">100 U</span><br>
+        <span class="label">利润 = 实际扣U − 释放给会员</span><br>
+        <span class="val3">= 103.9474 − 100 = 3.9474 U</span>
+      </div>
+    </div>
+
+    <h3 style="margin-bottom: 12px;">💰 利润分配（买U）</h3>
+    <div class="profit-bar">
+      <div style="width:50%;background:#27ae60;">承兑商 50%</div>
+      <div style="width:4.5%;background:#3498db;font-size:10px;">总代 4.5%</div>
+      <div style="width:3%;background:#e67e22;font-size:10px;">上级 3%</div>
+      <div style="width:42.5%;background:#9b59b6;">平台 42.5%</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>分润方</th><th>比例</th><th>示例金额 (U)</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="tag tag-green">承兑商</span></td><td>50%</td><td>1.9737</td><td>承兑商自身利润</td></tr>
+        <tr><td><span class="tag tag-blue">总代理</span></td><td>4.5%</td><td>0.1776</td><td>该承兑商绑定的总代理</td></tr>
+        <tr><td><span class="tag tag-orange">上级代理</span></td><td>3%</td><td>0.1184</td><td>仅一级，且上级必须是承兑商</td></tr>
+        <tr><td><span class="tag tag-purple">平台</span></td><td>42.5%</td><td>1.6776</td><td>平台收益</td></tr>
+        <tr style="font-weight:700;"><td>合计</td><td>100%</td><td>3.9474</td><td>—</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <strong>后台可配置项：</strong>上浮比例、各方分润比例（承兑商/总代理/上级代理/平台）。分润比例之和必须等于 100%。
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 卖U ==================== -->
+<div class="section">
+  <div class="section-header sell">二、会员卖U逻辑（外汇平台 & C2C 通用）</div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom: 12px;">📌 核心流程</h3>
+
+    <div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:14px 18px;margin-bottom:16px;font-size:14px;">
+      <strong>⚡ 卖U第一步因模式不同：</strong><br>
+      · 外汇平台模式：外汇平台先将U转入OXPay，系统再锁定<br>
+      · C2C模式：会员自己账户有U，系统直接从会员账户锁定<br>
+      <strong>后续步骤完全一致 ↓</strong>
+    </div>
+
+    <ol class="step-list sell">
+      <li><strong>【外汇平台】</strong>外汇平台先将U转入OXPay / <strong>【C2C】</strong>会员账户已持有U</li>
+      <li>会员在前端提交<strong>卖U申请</strong>，输入卖出数量（如 100U）</li>
+      <li>系统根据金额、收款方式<strong>匹配承兑商</strong></li>
+      <li>系统<strong>锁定订单金额</strong>（100U）</li>
+      <li>系统按<strong>结算汇率（下浮后）</strong>计算会员应收法币金额</li>
+      <li>承兑商<strong>支付法币（CNY）给会员</strong></li>
+      <li>会员确认收款（或超时自动确认），系统按<strong>实时汇率</strong>换算，释放对应U给承兑商</li>
+      <li>剩余差价U按比例<strong>分润给各方</strong></li>
+    </ol>
+
+    <h4 style="margin-bottom:8px;color:#1e40af;">外汇平台模式资金流：</h4>
+    <div class="flow-diagram">
+      <div class="flow-node flow-platform">外汇平台<br><small>转入 100U</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:#fef3c7;color:#92400e;border:2px solid #fcd34d;">OXPay<br><small>锁定 100U</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node flow-merchant">承兑商<br><small>付 674 CNY<br>得 98.54U</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node flow-member">会员<br><small>收 674 CNY</small></div>
+    </div>
+
+    <h4 style="margin-bottom:8px;color:#166534;">C2C模式资金流：</h4>
+    <div class="flow-diagram">
+      <div class="flow-node flow-member">会员<br><small>自有 100U</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:#fef3c7;color:#92400e;border:2px solid #fcd34d;">系统<br><small>锁定 100U</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node flow-merchant">承兑商<br><small>付 674 CNY<br>得 98.54U</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node flow-member">会员<br><small>收 674 CNY</small></div>
+    </div>
+
+    <div class="example-box">
+      <h4>📊 完整计算示例（含汇率推导）</h4>
+      <div class="calc">
+        <span class="label">【已知条件】</span><br>
+        <span class="label">卖出数量：</span><span class="val">100 U</span><br>
+        <span class="label">实时汇率（市场）：</span><span class="val">6.84 CNY/U</span><br>
+        <span class="label">外汇平台设置下浮比例：</span><span class="val3">1.46%</span><br>
+        <hr style="border-color:#333;margin:8px 0;">
+        <span class="label">【第一步：算结算汇率】</span><br>
+        <span class="label">结算汇率 = 实时汇率 × (1 − 下浮比例)</span><br>
+        <span class="val2">= 6.84 × (1 − 1.46%) = 6.84 × 0.9854</span><br>
+        <span class="highlight">= 6.74 CNY/U</span>（会员卖出的结算价格）<br>
+        <hr style="border-color:#333;margin:8px 0;">
+        <span class="label">【第二步：算会员收多少钱】</span><br>
+        <span class="label">会员收到法币 = 卖出数量 × 结算汇率</span><br>
+        <span class="highlight">= 100 × 6.74 = 674 CNY</span><br>
+        <hr style="border-color:#333;margin:8px 0;">
+        <span class="label">【第三步：按实时汇率换算释放给承兑商的U】</span><br>
+        <span class="label">释放U = 承兑商付的法币 ÷ 实时汇率</span><br>
+        <span class="highlight">= 674 ÷ 6.84 = 98.5380 U</span><br>
+        <hr style="border-color:#333;margin:8px 0;">
+        <span class="label">【第四步：算利润】</span><br>
+        <span class="label">锁定总量：</span><span class="val">100 U</span><br>
+        <span class="label">利润 = 锁定总量 − 释放给承兑商的U</span><br>
+        <span class="val3">= 100 − 98.5380 = 1.4620 U</span>
+      </div>
+    </div>
+
+    <h3 style="margin-bottom: 12px;">💰 利润分配（卖U）</h3>
+    <div class="profit-bar">
+      <div style="width:30%;background:#27ae60;">承兑商 30%</div>
+      <div style="width:70%;background:#9b59b6;">平台 70%</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>分润方</th><th>比例</th><th>示例金额 (U)</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="tag tag-green">承兑商</span></td><td>30%</td><td>0.4386</td><td>承兑商利润</td></tr>
+        <tr><td><span class="tag tag-purple">平台</span></td><td>70%</td><td>1.0234</td><td>平台收益</td></tr>
+        <tr style="font-weight:700;"><td>合计</td><td>100%</td><td>1.4620</td><td>—</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <strong>卖U不涉及代理分润。</strong>利润仅在承兑商与平台之间分配，比例后台可配置。
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 代理体系 ==================== -->
+<div class="section">
+  <div class="section-header agent">三、代理体系说明</div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom: 16px;">代理模式仅针对承兑商，仅在买U时分润</h3>
+
+    <div class="two-col">
+      <div>
+        <h4 style="margin-bottom: 10px;"><span class="tag tag-blue">总代理</span></h4>
+        <ul style="padding-left: 18px; font-size: 14px;">
+          <li>由<strong>平台指定</strong>，从前期注册账号中指定</li>
+          <li>针对<strong>承兑商</strong>进行绑定</li>
+          <li>该承兑商下所有会员产生的<strong>每一笔买U交易</strong>，总代理均获得分润</li>
+          <li>一个承兑商只绑定一个总代理</li>
+        </ul>
+      </div>
+      <div>
+        <h4 style="margin-bottom: 10px;"><span class="tag tag-orange">上级代理</span></h4>
+        <ul style="padding-left: 18px; font-size: 14px;">
+          <li>永远只有<strong>一级</strong>（不支持多级代理链）</li>
+          <li>前提条件：<strong>上级必须是承兑商</strong></li>
+          <li>仅在<strong>买U时</strong>参与分润</li>
+          <li>如果上级不是承兑商或无上级，则该部分利润归平台</li>
+        </ul>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <h4 style="margin-bottom: 12px;">代理关系示意图</h4>
+    <div style="text-align:center; padding: 16px 0;">
+      <div style="display:inline-block;text-align:left;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+          <div class="flow-node flow-platform" style="min-width:120px;">平台</div>
+          <span style="color:#9ca3af;">── 指定 ──▶</span>
+          <div class="flow-node flow-agent" style="min-width:120px;">总代理</div>
+          <span style="color:#9ca3af;">── 绑定 ──▶</span>
+          <div class="flow-node flow-merchant" style="min-width:120px;">承兑商 A</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-left:280px;">
+          <span style="color:#9ca3af;">↑ 上级</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;padding-left:252px;">
+          <div class="flow-node flow-merchant" style="min-width:120px;">承兑商 B<br><small>（上级代理）</small></div>
+          <span style="color:#9ca3af;">── 推荐 ──▶</span>
+          <div class="flow-node flow-merchant" style="min-width:120px;">承兑商 A</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="warn">
+      <strong>重要：</strong>代理分润仅在<strong>买U</strong>场景生效。卖U交易不涉及代理分润。
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 后台配置 ==================== -->
+<div class="section">
+  <div class="section-header config">四、后台配置项汇总</div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom: 16px;">① 汇率浮动设置（外汇平台 & C2C 分别独立配置）</h3>
+    <table>
+      <thead>
+        <tr><th>配置项</th><th>外汇平台</th><th>C2C</th><th>公式 / 说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>买入上浮比例</strong></td><td>3.95%（示例）</td><td>3.00%（示例）</td><td>展示汇率 = 实时汇率 × (1 + 此比例)</td></tr>
+        <tr><td><strong>卖出下浮比例</strong></td><td>1.46%（示例）</td><td>1.20%（示例）</td><td>结算汇率 = 实时汇率 × (1 − 此比例)</td></tr>
+        <tr><td>实时汇率来源</td><td colspan="2">全局统一（自动获取）</td><td>平台全局实时汇率</td></tr>
+      </tbody>
+    </table>
+    <div class="note">
+      <strong>四个独立字段：</strong>外汇平台的买入上浮、卖出下浮 和 C2C的买入上浮、卖出下浮 是<strong>四个独立配置</strong>，互不影响。<br>
+      外汇平台和C2C可以设置不同的浮动比例，产生不同的利润空间。
+    </div>
+
+    <h3 style="margin: 24px 0 16px;">② 承兑商分润设置（全局设置，所有承兑商统一）</h3>
+    <table>
+      <thead>
+        <tr><th>配置项</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>承兑商买U分润比例</td><td>承兑商在买U利润中的占比（默认 50%）</td></tr>
+        <tr><td>总代理买U分润比例</td><td>总代理在买U利润中的占比（默认 4.5%）</td></tr>
+        <tr><td>上级代理买U分润比例</td><td>上级代理在买U利润中的占比（默认 3%）</td></tr>
+        <tr><td>平台买U分润比例</td><td>平台在买U利润中的占比（默认 42.5%）</td></tr>
+        <tr><td>承兑商卖U分润比例</td><td>承兑商在卖U利润中的占比（默认 30%）</td></tr>
+        <tr><td>平台卖U分润比例</td><td>平台在卖U利润中的占比（默认 70%）</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <strong>说明：</strong>
+      <ul style="margin-top: 6px; padding-left: 18px; font-size: 14px;">
+        <li>汇率浮动：外汇平台和C2C各自<strong>独立设置</strong>买入上浮、卖出下浮（共4个字段）</li>
+        <li>分润比例：<strong>全局统一</strong>，外汇平台和C2C共用同一套分润比例</li>
+        <li>买U分润四方比例之和 = 100%，卖U分润两方比例之和 = 100%</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 对比表 ==================== -->
+<div class="section">
+  <div class="section-header" style="background: linear-gradient(135deg, #1a1a2e, #16213e);">五、全维度对比表</div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom:12px;">买U vs 卖U</h3>
+    <table>
+      <thead>
+        <tr><th></th><th style="color:#27ae60;">买U（会员买入）</th><th style="color:#e67e22;">卖U（会员卖出）</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>法币方向</strong></td><td>会员 → 承兑商</td><td>承兑商 → 会员</td></tr>
+        <tr><td><strong>U方向</strong></td><td>承兑商 → 会员</td><td>锁定 → 承兑商</td></tr>
+        <tr><td><strong>展示/结算汇率</strong></td><td>实时汇率 × (1 + 上浮比例)</td><td>实时汇率 × (1 − 下浮比例)</td></tr>
+        <tr><td><strong>利润计算</strong></td><td>法币 ÷ 实时汇率 − 购买数量</td><td>卖出数量 − 法币 ÷ 实时汇率</td></tr>
+        <tr><td><strong>分润方</strong></td><td>承兑商、总代理、上级代理、平台</td><td>承兑商、平台</td></tr>
+        <tr><td><strong>代理参与</strong></td><td>✅ 参与分润</td><td>❌ 不参与</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="margin: 24px 0 12px;">外汇平台模式 vs C2C模式</h3>
+    <table>
+      <thead>
+        <tr><th></th><th style="color:#1e40af;">外汇平台模式</th><th style="color:#166534;">C2C模式</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>会员来源</strong></td><td>外汇平台用户</td><td>平台自有注册用户</td></tr>
+        <tr><td><strong>买U — U来源</strong></td><td>承兑商冻结资产</td><td>承兑商冻结资产（相同）</td></tr>
+        <tr><td><strong>买U — U去向</strong></td><td>外汇平台账户</td><td>会员OXPay账户</td></tr>
+        <tr><td><strong>卖U — U来源</strong></td><td style="background:#fef2f2;font-weight:600;">外汇平台转入OXPay</td><td style="background:#f0fdf4;font-weight:600;">会员自己账户锁定</td></tr>
+        <tr><td><strong>汇率计算公式</strong></td><td colspan="2" style="text-align:center;">完全一致</td></tr>
+        <tr><td><strong>利润分配规则</strong></td><td colspan="2" style="text-align:center;">完全一致</td></tr>
+        <tr><td><strong>代理体系</strong></td><td colspan="2" style="text-align:center;">完全一致</td></tr>
+        <tr><td><strong>上浮/下浮配置</strong></td><td>外汇平台独立设置</td><td>C2C独立设置</td></tr>
+      </tbody>
+    </table>
+
+  </div>
+</div>
+
+<!-- ==================== 完整资金流 ==================== -->
+<div class="section">
+  <div class="section-header" style="background: linear-gradient(135deg, #2c3e50, #34495e);">六、完整资金流向图</div>
+  <div class="section-body">
+
+    <h4 style="margin-bottom: 16px; color: #27ae60;">▎买U资金流 (会员买100U，实时汇率6.84，上浮3.95%)</h4>
+    <div class="calc">
+      <span class="label">⓪ 展示汇率：</span><span class="val">6.84 × 1.0395 = 7.11 CNY/U</span><br>
+      <span class="label">① 会员支付：</span><span class="val3">100 × 7.11 = 711 CNY</span> <span class="label">→ 承兑商收款账户</span><br>
+      <span class="label">② 承兑商扣除：</span><span class="val">711 ÷ 6.84 = 103.9474 U</span> <span class="label">（从冻结资产扣）</span><br>
+      <span class="label">③ 释放给会员：</span><span class="val2">100 U</span><br>
+      <span class="label">④ 利润：</span><span class="val3">103.9474 − 100 = 3.9474 U</span><br>
+      <span class="label">⑤ 利润分配：</span><br>
+      <span class="label">   ├ 承兑商 50%：</span><span class="val2">1.9737 U</span> <span class="label">→ 承兑商余额</span><br>
+      <span class="label">   ├ 总代理 4.5%：</span><span class="val2">0.1776 U</span> <span class="label">→ 总代理余额</span><br>
+      <span class="label">   ├ 上级代理 3%：</span><span class="val2">0.1184 U</span> <span class="label">→ 上级代理余额（须为承兑商）</span><br>
+      <span class="label">   └ 平台 42.5%：</span><span class="val2">1.6776 U</span> <span class="label">→ 平台收益账户</span>
+    </div>
+
+    <hr class="divider">
+
+    <h4 style="margin-bottom: 16px; color: #e67e22;">▎卖U资金流 — 外汇平台模式 (会员卖100U，实时汇率6.84，下浮1.46%)</h4>
+    <div class="calc">
+      <span class="label">⓪ 结算汇率：</span><span class="val">6.84 × 0.9854 = 6.74 CNY/U</span><br>
+      <span class="label">① 外汇平台转入 OXPay：</span><span class="val">100 U</span><br>
+      <span class="label">② 系统锁定：</span><span class="val">100 U</span><br>
+      <span class="label">③ 承兑商支付法币：</span><span class="val3">100 × 6.74 = 674 CNY</span> <span class="label">→ 会员收款账户</span><br>
+      <span class="label">④ 释放给承兑商：</span><span class="val2">674 ÷ 6.84 = 98.5380 U</span><br>
+      <span class="label">⑤ 利润：</span><span class="val3">100 − 98.5380 = 1.4620 U</span><br>
+      <span class="label">⑥ 利润分配：</span><br>
+      <span class="label">   ├ 承兑商 30%：</span><span class="val2">0.4386 U</span> <span class="label">→ 承兑商余额</span><br>
+      <span class="label">   └ 平台 70%：</span><span class="val2">1.0234 U</span> <span class="label">→ 平台收益账户</span>
+    </div>
+
+    <hr class="divider">
+
+    <h4 style="margin-bottom: 16px; color: #166534;">▎卖U资金流 — C2C模式 (会员卖100U，实时汇率6.84，下浮1.46%)</h4>
+    <div class="calc">
+      <span class="label">⓪ 结算汇率：</span><span class="val">6.84 × 0.9854 = 6.74 CNY/U</span><br>
+      <span class="label">① 会员自有U，系统从会员账户锁定：</span><span class="val">100 U</span> <span class="label">（区别在这一步）</span><br>
+      <span class="label">② 承兑商支付法币：</span><span class="val3">100 × 6.74 = 674 CNY</span> <span class="label">→ 会员收款账户</span><br>
+      <span class="label">③ 释放给承兑商：</span><span class="val2">674 ÷ 6.84 = 98.5380 U</span><br>
+      <span class="label">④ 利润：</span><span class="val3">100 − 98.5380 = 1.4620 U</span><br>
+      <span class="label">⑤ 利润分配（与外汇平台模式完全一致）：</span><br>
+      <span class="label">   ├ 承兑商 30%：</span><span class="val2">0.4386 U</span> <span class="label">→ 承兑商余额</span><br>
+      <span class="label">   └ 平台 70%：</span><span class="val2">1.0234 U</span> <span class="label">→ 平台收益账户</span>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== 待确认疑问 ==================== -->
+<div class="section">
+  <div class="section-header" style="background: linear-gradient(135deg, #dc2626, #ef4444);">⚠ 待确认疑问</div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom: 16px;">关于「会员与会员匹配」模式，以下细节需要确认</h3>
+
+    <div class="warn" style="margin-bottom: 20px;">
+      <strong>场景描述：</strong>会员A想买100U，会员B想卖100U，系统将A和B匹配到一起。<br>
+      按当前规则：买入展示价 7.11 元/U，卖出结算价 6.74 元/U
+    </div>
+
+    <!-- 疑问1 -->
+    <div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:18px;margin-bottom:16px;">
+      <h4 style="color:#92400e;margin-bottom:8px;">疑问一：A付给B多少钱？</h4>
+      <p style="font-size:14px;margin-bottom:10px;">买家A按上浮价应付 <strong>711元</strong>，卖家B按下浮价应收 <strong>674元</strong>，中间差了 <strong>37元</strong>。</p>
+      <table>
+        <thead>
+          <tr><th></th><th>方案一</th><th>方案二</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>A付多少</strong></td>
+            <td>711元（按买入价）</td>
+            <td>711元（按买入价）</td>
+          </tr>
+          <tr>
+            <td><strong>B收多少</strong></td>
+            <td>711元（全额给B）</td>
+            <td>674元（按卖出价）</td>
+          </tr>
+          <tr>
+            <td><strong>37元差价</strong></td>
+            <td>不存在差价，B多赚了</td>
+            <td>37元归平台（A付711，B只收674）</td>
+          </tr>
+          <tr>
+            <td><strong>法币怎么走</strong></td>
+            <td>A直接转711给B</td>
+            <td>A付711，平台截留37，B收674<br>（或A分两笔付？）</td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size:13px;color:#92400e;margin-top:10px;">
+        <strong>请确认选哪种？</strong>方案二涉及平台需要有法币收款通道来截留差价，实现上更复杂。
+      </p>
+    </div>
+
+    <!-- 疑问2 -->
+    <div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:18px;margin-bottom:16px;">
+      <h4 style="color:#1e40af;margin-bottom:8px;">疑问二：没有承兑商参与时，利润怎么分？</h4>
+      <p style="font-size:14px;">
+        当前利润分配是：承兑商 50% + 总代理 4.5% + 上级代理 3% + 平台 42.5%<br><br>
+        会员对会员匹配时<strong>没有承兑商参与</strong>，原来承兑商那50%的利润归谁？
+      </p>
+      <table>
+        <thead>
+          <tr><th>方案</th><th>分配方式</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>方案A</td><td>承兑商那份全部归平台 → 平台 92.5% + 总代 4.5% + 上级 3%</td></tr>
+          <tr><td>方案B</td><td>重新设定会员对会员的独立分润比例</td></tr>
+          <tr><td>方案C</td><td>会员对会员不产生利润分配（利润全归平台）</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:13px;color:#1e40af;margin-top:10px;">
+        <strong>请确认选哪种？</strong>
+      </p>
+    </div>
+
+    <!-- 疑问3 -->
+    <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:18px;margin-bottom:16px;">
+      <h4 style="color:#166534;margin-bottom:8px;">疑问三：匹配优先级？</h4>
+      <p style="font-size:14px;">当一个买单进来时，系统优先匹配谁？</p>
+      <table>
+        <thead>
+          <tr><th>方案</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>方案A</td><td><strong>优先匹配承兑商</strong>，没有承兑商可用时再匹配其他会员</td></tr>
+          <tr><td>方案B</td><td><strong>优先匹配会员</strong>，没有会员卖单时再匹配承兑商</td></tr>
+          <tr><td>方案C</td><td><strong>同时匹配</strong>，按价格/时间排序，谁先满足条件匹配谁</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:13px;color:#166534;margin-top:10px;">
+        <strong>请确认选哪种？</strong>优先级不同会影响承兑商的订单量和收益。
+      </p>
+    </div>
+
+    <!-- 疑问4 -->
+    <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:18px;margin-bottom:16px;">
+      <h4 style="color:#991b1b;margin-bottom:8px;">疑问四：卖U会员的U从哪来？</h4>
+      <p style="font-size:14px;">
+        客户提到「都由外汇平台提前转入OXPay钱包USDT」，那卖U的会员：
+      </p>
+      <table>
+        <thead>
+          <tr><th>可能情况</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>情况A</td><td>外汇平台统一充值到OXPay资金池，会员卖U时从池子分配</td></tr>
+          <tr><td>情况B</td><td>外汇平台把U充到<strong>具体会员账户</strong>，会员自己账户有U才能卖</td></tr>
+          <tr><td>情况C</td><td>会员之前通过平台<strong>买过U</strong>，现在反过来卖</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:13px;color:#991b1b;margin-top:10px;">
+        <strong>请确认是哪种？</strong>这决定了会员账户是否需要显示USDT余额，以及卖U前是否需要检查余额。
+      </p>
+    </div>
+
+    <!-- 疑问5 -->
+    <div style="background:#ede9fe;border:1px solid #c4b5fd;border-radius:10px;padding:18px;">
+      <h4 style="color:#5b21b6;margin-bottom:8px;">疑问五：会员对会员时，谁确认收款/放币？</h4>
+      <p style="font-size:14px;">
+        当前流程中，承兑商负责确认收款后释放USDT。<br><br>
+        会员对会员时：
+      </p>
+      <ul style="padding-left:18px;font-size:14px;line-height:2;">
+        <li>买家付款后，<strong>谁来确认收款</strong>？卖家自己确认？</li>
+        <li>确认后<strong>谁来释放U</strong>？系统自动释放？</li>
+        <li>如果卖家不确认，<strong>超时怎么处理</strong>？自动释放还是进入仲裁？</li>
+        <li>发生纠纷时，<strong>仲裁机制</strong>和承兑商模式一样吗？</li>
+      </ul>
+      <p style="font-size:13px;color:#5b21b6;margin-top:10px;">
+        <strong>请确认处理方式。</strong>
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<p style="text-align:center; color:#999; font-size:12px; margin-top:20px;">
+  — 以上为业务逻辑说明文档，所有比例与金额均为示例，实际以后台配置为准 —
+</p>
+
+</div>
+</body>
+</html>

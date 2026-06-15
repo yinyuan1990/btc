@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OXPAY 问题排查与修复报告 - 2026.04.18</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-light: #dbeafe;
+    --success: #16a34a;
+    --success-light: #dcfce7;
+    --warning: #d97706;
+    --warning-light: #fef3c7;
+    --danger: #dc2626;
+    --danger-light: #fee2e2;
+    --info: #7c3aed;
+    --info-light: #ede9fe;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-500: #6b7280;
+    --gray-700: #374151;
+    --gray-900: #111827;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-900);
+    line-height: 1.7;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 20px; }
+  
+  .header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+    color: white;
+    padding: 40px 20px;
+    text-align: center;
+    border-radius: 12px;
+    margin-bottom: 30px;
+  }
+  .header h1 { font-size: 28px; margin-bottom: 8px; }
+  .header .subtitle { opacity: 0.85; font-size: 15px; }
+  .header .date { margin-top: 12px; font-size: 13px; opacity: 0.7; }
+
+  .summary-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 30px;
+  }
+  @media (max-width: 768px) {
+    .summary-cards { grid-template-columns: repeat(2, 1fr); }
+  }
+  .summary-card {
+    background: white;
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .summary-card .number { font-size: 36px; font-weight: 700; }
+  .summary-card .label { font-size: 13px; color: var(--gray-500); margin-top: 4px; }
+  .summary-card.fixed .number { color: var(--success); }
+  .summary-card.pending .number { color: var(--warning); }
+  .summary-card.discuss .number { color: var(--info); }
+  .summary-card.total .number { color: var(--primary); }
+
+  .section {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .section h2 {
+    font-size: 20px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--gray-100);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .issue {
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .issue:last-child { margin-bottom: 0; }
+  .issue-header {
+    padding: 16px 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: var(--gray-50);
+    border-bottom: 1px solid var(--gray-200);
+  }
+  .issue-body {
+    padding: 16px 20px;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .badge-p0 { background: var(--danger-light); color: var(--danger); }
+  .badge-p2 { background: var(--warning-light); color: var(--warning); }
+  .badge-p3 { background: var(--gray-100); color: var(--gray-500); }
+  .badge-fixed { background: var(--success-light); color: var(--success); }
+  .badge-pending { background: var(--warning-light); color: var(--warning); }
+  .badge-discuss { background: var(--info-light); color: var(--info); }
+
+  .status-fixed { border-left: 4px solid var(--success); }
+  .status-pending { border-left: 4px solid var(--warning); }
+  .status-discuss { border-left: 4px solid var(--info); }
+
+  .issue-title {
+    font-size: 16px;
+    font-weight: 600;
+    flex: 1;
+  }
+  .issue-desc { color: var(--gray-700); margin-bottom: 10px; font-size: 14px; }
+  .issue-detail { font-size: 13px; color: var(--gray-500); }
+  .issue-detail strong { color: var(--gray-700); }
+
+  .fix-info {
+    background: var(--success-light);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: #166534;
+  }
+  .fix-info::before { content: "✅ "; }
+
+  .pending-info {
+    background: var(--warning-light);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: #92400e;
+  }
+  .pending-info::before { content: "⏳ "; }
+
+  .discuss-info {
+    background: var(--info-light);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: #5b21b6;
+  }
+  .discuss-info::before { content: "💬 "; }
+
+  .qa-item {
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .qa-item:last-child { margin-bottom: 0; }
+  .qa-q {
+    padding: 14px 20px;
+    background: var(--gray-50);
+    font-weight: 600;
+    font-size: 14px;
+    border-bottom: 1px solid var(--gray-200);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .qa-q .num {
+    background: var(--primary);
+    color: white;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .qa-a {
+    padding: 14px 20px;
+    font-size: 14px;
+    color: var(--gray-700);
+  }
+  .qa-a p { margin-bottom: 8px; }
+  .qa-a p:last-child { margin-bottom: 0; }
+  .qa-a .highlight { 
+    background: #fef9c3; 
+    padding: 2px 6px; 
+    border-radius: 4px;
+    font-weight: 600;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    margin: 12px 0;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--gray-200);
+  }
+  th {
+    background: var(--gray-50);
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--gray-500);
+  }
+
+  .footer {
+    text-align: center;
+    padding: 30px 20px;
+    color: var(--gray-500);
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- Header -->
+<div class="header">
+  <h1>OXPAY 问题排查与修复报告</h1>
+  <div class="subtitle">Bug 修复状态 + 业务需求沟通回复</div>
+  <div class="date">报告日期：2026年4月18日 &nbsp;|&nbsp; 版本：v1.2</div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="summary-cards">
+  <div class="summary-card fixed">
+    <div class="number">5</div>
+    <div class="label">已修复</div>
+  </div>
+  <div class="summary-card pending">
+    <div class="number">2</div>
+    <div class="label">待验证 / 需补充信息</div>
+  </div>
+  <div class="summary-card discuss">
+    <div class="number">10</div>
+    <div class="label">业务问题已回复</div>
+  </div>
+  <div class="summary-card total">
+    <div class="number">17</div>
+    <div class="label">总计事项</div>
+  </div>
+</div>
+
+<!-- ===================== 第一部分：Bug 修复 ===================== -->
+<div class="section">
+  <h2>🔧 一、Bug 排查与修复状态</h2>
+
+  <!-- Bug 1 -->
+  <div class="issue status-fixed">
+    <div class="issue-header">
+      <span class="badge badge-p0">P0</span>
+      <span class="badge badge-fixed">已修复</span>
+      <div class="issue-title">订单匹配始终匹配到同一个承兑商</div>
+    </div>
+    <div class="issue-body">
+      <div class="issue-desc">尝试下单多笔，始终匹配到同一个承兑商，不会轮换。</div>
+      <div class="issue-detail">
+        <strong>根因：</strong>匹配逻辑 <code>createBuyOrderByConditions</code> 只按价格排序取第一个，没有按支付方式过滤，也没有任何随机/轮询机制，导致永远选中同一个最低价挂单。
+      </div>
+      <div class="fix-info">
+        <strong>修复内容：</strong><br>
+        ① 新增 <code>payment_method</code> 过滤（按用户选择的支付方式匹配对应挂单）<br>
+        ② 新增 <code>available_amount</code> 校验（卖单同样检查可用额度）<br>
+        ③ 新增承兑商状态校验（只匹配 <code>STATUS_ACTIVE</code> 的承兑商）<br>
+        ④ 同价位挂单 <strong>随机匹配</strong>（<code>RAND()</code>），防止总命中同一人<br>
+        ⑤ 买单和卖单逻辑均已同步修复
+      </div>
+    </div>
+  </div>
+
+  <!-- Bug 2 -->
+  <div class="issue status-fixed">
+    <div class="issue-header">
+      <span class="badge badge-p2">P2</span>
+      <span class="badge badge-fixed">已修复</span>
+      <div class="issue-title">冻结承兑商后，后台状态显示为"未知"</div>
+    </div>
+    <div class="issue-body">
+      <div class="issue-desc">管理后台冻结承兑商后，状态列显示"未知"而非"已冻结"。</div>
+      <div class="issue-detail">
+        <strong>根因：</strong>前端 <code>statusMap</code> 只定义了 0（待审核）、1（正常）、2（已冻结），但后端模型中 <code>STATUS_REJECTED=2</code>（审核拒绝）、<code>STATUS_FROZEN=3</code>（冻结），status=3 没有映射。
+      </div>
+      <div class="fix-info">
+        <strong>修复内容：</strong><br>
+        ① 补全状态映射：0=待审核、1=正常、<strong>2=已拒绝</strong>、<strong>3=已冻结</strong>、4=已注销<br>
+        ② 修正操作按钮逻辑：冻结状态（status=3）才显示"解冻"按钮，拒绝状态（status=2）不再错误显示解冻
+      </div>
+    </div>
+  </div>
+
+  <!-- Bug 3 -->
+  <div class="issue status-fixed">
+    <div class="issue-header">
+      <span class="badge badge-p0">P0</span>
+      <span class="badge badge-fixed">已修复</span>
+      <div class="issue-title">C端下单页承兑商限额和可用展示不对</div>
+    </div>
+    <div class="issue-body">
+      <div class="issue-desc">承兑商A有保证金余额，且已挂单，但C端下单页面显示的限额和可用余额不正确。</div>
+      <div class="issue-detail">
+        <strong>根因：</strong>C2C 页面获取报价的接口（<code>getPaymentMethods</code>）按支付方式取最优挂单并正确展示限额，但实际下单匹配逻辑<strong>没有</strong>按支付方式过滤，导致展示和实际匹配不一致。
+      </div>
+      <div class="fix-info">
+        <strong>修复内容：</strong>统一了报价接口和下单匹配的过滤条件（均按 <code>payment_method + 金额范围 + 可用额度 + 承兑商状态</code> 过滤），确保"你看到的就是你下单匹配到的"。
+      </div>
+    </div>
+  </div>
+
+  <!-- Bug 4 -->
+  <div class="issue status-fixed">
+    <div class="issue-header">
+      <span class="badge badge-p0">P0</span>
+      <span class="badge badge-fixed">已修复</span>
+      <div class="issue-title">下单后提示"订单不存在"，但列表有待付款订单</div>
+    </div>
+    <div class="issue-body">
+      <div class="issue-desc">C端下单后，跳转订单详情提示"订单不存在"。但订单列表可以看到该订单（状态为待付款），点击进去仍提示不存在。管理后台也查不到。</div>
+      <div class="issue-detail">
+        <strong>根因：</strong>后端创建订单接口返回字段名是 <code>order_id</code>，前端跳转代码用的是 <code>order.id</code>，导致跳转到 <code>/order/undefined</code>，自然查不到订单。
+      </div>
+      <div class="fix-info">
+        <strong>修复内容：</strong><br>
+        ① 修正前端跳转逻辑，兼容 <code>order_id</code>、<code>id</code> 等多种返回格式<br>
+        ② 修正 <code>createOrder</code> TypeScript 接口定义，支持 <code>order_type / pay_type / cny_amount</code> 参数<br>
+        ③ 同步修正订单详情页的状态映射（原来少了"待匹配"和"已锁定"两个状态）
+      </div>
+    </div>
+  </div>
+
+  <!-- Bug 5 -->
+  <div class="issue status-fixed">
+    <div class="issue-header">
+      <span class="badge badge-p3">P3</span>
+      <span class="badge badge-fixed">已修复</span>
+      <div class="issue-title">滑动左侧菜单，右侧主界面随之被滑动</div>
+    </div>
+    <div class="issue-body">
+      <div class="issue-desc">PC端拖动左侧导航菜单时，右侧主内容区域也跟着滚动。</div>
+      <div class="issue-detail">
+        <strong>根因：</strong>侧边栏 <code>&lt;nav&gt;</code> 容器缺少 <code>overflow-y: auto</code>，菜单溢出时会影响外层滚动。
+      </div>
+      <div class="fix-info">
+        <strong>修复内容：</strong>给侧边栏 <code>&lt;nav&gt;</code> 添加 <code>overflow-y-auto</code>，移动端布局增加 <code>overflow-x-hidden</code>，左右滚动完全隔离。
+      </div>
+    </div>
+  </div>
+
+  <!-- Bug 6 -->
+  <div class="issue status-pending">
+    <div class="issue-header">
+      <span class="badge badge-p0">P0</span>
+      <span class="badge badge-pending">待验证</span>
+      <div class="issue-title">申请承兑商功能不能用</div>
+    </div>
+    <div class="issue-body">
+      <div class="issue-desc">申请承兑商的功能无法正常使用。</div>
+      <div class="issue-detail">
+        <strong>排查结果：</strong>后端 API 接口（申请要求、申请状态、提交申请、图片上传）全部正常工作，命名空间和路由无误。<br>
+        <strong>可能原因：</strong>前端表单验证、图片上传地址、或用户操作步骤问题。
+      </div>
+      <div class="pending-info">
+        <strong>需要补充信息：</strong>请操作一次申请流程，提供具体的报错截图或浏览器控制台错误信息，以便针对性修复。
+      </div>
+    </div>
+  </div>
+
+  <!-- Bug 7 -->
+  <div class="issue status-pending">
+    <div class="issue-header">
+      <span class="badge badge-p0">P0</span>
+      <span class="badge badge-pending">待验证</span>
+      <div class="issue-title">管理后台查不到该订单</div>
+    </div>
+    <div class="issue-body">
+      <div class="issue-desc">C端创建的订单，在管理后台订单列表中查不到。</div>
+      <div class="issue-detail">
+        <strong>关联修复：</strong>此问题大概率由 Bug #4（订单创建后跳转到 undefined）引起的连锁问题。<br>
+        Bug #4 已修复后，新创建的订单应该能在后台正常查看。
+      </div>
+      <div class="pending-info">
+        重新测试下单流程，确认后台是否能正常查看新创建的订单。如仍有问题请提供订单号。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 修复汇总表 -->
+<div class="section">
+  <h2>📊 二、修复明细汇总</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>文件</th>
+        <th>修改内容</th>
+        <th>影响范围</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>EscrowOrderService.php</code></td>
+        <td>匹配逻辑增加 payment_method 过滤 + 承兑商状态校验 + 随机排序</td>
+        <td>订单匹配（Bug #1 #3）</td>
+      </tr>
+      <tr>
+        <td><code>Merchant/List.tsx</code></td>
+        <td>补全 statusMap（0-4），修正冻结/拒绝按钮逻辑</td>
+        <td>管理后台承兑商列表（Bug #2）</td>
+      </tr>
+      <tr>
+        <td><code>c2c/page.tsx</code></td>
+        <td>修正下单成功跳转，兼容 order_id / id</td>
+        <td>C端下单页（Bug #4）</td>
+      </tr>
+      <tr>
+        <td><code>lib/api/order.ts</code></td>
+        <td>修正 createOrder 接口定义，支持 order_type/pay_type/cny_amount</td>
+        <td>C端下单 API（Bug #4）</td>
+      </tr>
+      <tr>
+        <td><code>order/[id]/page.tsx</code></td>
+        <td>修正订单状态映射，补充"待匹配"和"已锁定"两个状态</td>
+        <td>C端订单详情（Bug #4）</td>
+      </tr>
+      <tr>
+        <td><code>sidebar.tsx</code></td>
+        <td>nav 添加 overflow-y-auto</td>
+        <td>C端左侧菜单（Bug #5）</td>
+      </tr>
+      <tr>
+        <td><code>main-layout.tsx</code></td>
+        <td>移动端布局增加 overflow-x-hidden</td>
+        <td>C端整体布局（Bug #5）</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===================== 第二部分：业务问题回复 ===================== -->
+<div class="section">
+  <h2>💬 三、业务需求沟通回复</h2>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">1</span>
+      手续费扣法：买家买1000u，手续费3%，承兑商是扣1000u还是970u？
+    </div>
+    <div class="qa-a">
+      <p>当前合约设计：<span class="highlight">手续费从交易金额中扣除</span>，承兑商不需要额外出钱。</p>
+      <p>示例：买家付出 1000 USDT → 手续费 30 USDT（进分润池）→ 承兑商实收 970 USDT</p>
+      <p>分润池的 30 USDT 再按配置比例分发给 平台/渠道/商务/外汇 四方。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">2</span>
+      承兑商保证金退回机制？
+    </div>
+    <div class="qa-a">
+      <p><strong>已实现退保机制：</strong></p>
+      <p>① 承兑商在前端发起退保申请（<code>/merchant/contract-withdraw</code>）</p>
+      <p>② <span class="highlight">等待72小时冷却期</span>（可调整为6小时或其他时间）</p>
+      <p>③ 冷却期满且<strong>无未完成订单</strong>时，可执行退保操作</p>
+      <p>④ 退保资金由合约自动返回至承兑商钱包地址</p>
+      <p>⚠️ 冷却时间可在后端配置文件中调整。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">3</span>
+      术语更正：承兑商≠商户
+    </div>
+    <div class="qa-a">
+      <p><strong>已确认，系统中的对应关系：</strong></p>
+      <table>
+        <tr><th>业务概念</th><th>系统名称</th><th>数据库表</th></tr>
+        <tr><td>承兑商（OTC商家）</td><td>OtcMerchant</td><td>otc_merchants</td></tr>
+        <tr><td>商户（外汇平台/上游B端）</td><td>BMerchant</td><td>b_merchants</td></tr>
+      </table>
+      <p>后续迭代可统一 UI 和接口中的命名。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">4</span>
+      外汇卖U是否需要外汇池有足够U？购买和出售能否分别设置汇率和费率？
+    </div>
+    <div class="qa-a">
+      <p><strong>外汇池：</strong>是的，外汇会员卖U需要外汇池有足够余额，合约 <code>lockFromForexPool</code> 会校验余额。</p>
+      <p><strong>汇率：</strong><span class="highlight">已支持购买/出售分别设置汇率</span>。后台 <code>RateConfigService</code> 有独立的 <code>buy_rate</code> 和 <code>sell_rate</code>。</p>
+      <p><strong>费率：</strong>目前合约支持给不同承兑商设不同费率，但<strong>未按买/卖方向区分</strong>。如需方向区分费率，需扩展合约（新增一个字段）。</p>
+      <p class="highlight">⚠️ 重要需求，如需实现"买卖方向独立费率"请确认，需要合约升级。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">5</span>
+      匹配规则：按承兑商排队+金额+收款方式？
+    </div>
+    <div class="qa-a">
+      <p><strong>当前匹配规则（已修复后）：</strong></p>
+      <p>① 按<strong>支付方式</strong>过滤（支付宝/银行卡/微信）</p>
+      <p>② 按<strong>金额范围</strong>过滤（在挂单的最小/最大金额范围内）</p>
+      <p>③ 按<strong>可用额度</strong>过滤（挂单剩余额度 ≥ 下单金额）</p>
+      <p>④ 按<strong>价格优先</strong>排序（买入取最低卖价，卖出取最高买价）</p>
+      <p>⑤ <span class="highlight">同价位随机分配</span>（避免总命中同一承兑商）</p>
+      <p>⑥ 只匹配<strong>状态正常</strong>的承兑商</p>
+      <p>如需改为严格"排队制"（先到先得），可调整排序逻辑。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">6</span>
+      会员没有钱包，U转到哪里？
+    </div>
+    <div class="qa-a">
+      <p>可以。如果买家没有链上钱包，下单时可<span class="highlight">默认填写外汇平台的钱包地址</span>作为收款地址，由外汇平台代收。</p>
+      <p>合约中 <code>releaseUSDT</code> 的接收地址就是订单绑定的买家地址，改为平台地址即可。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">7</span>
+      承兑商能绕过系统直接调合约吗？需要多签钱包吗？
+    </div>
+    <div class="qa-a">
+      <p><strong>不能绕过核心功能。</strong>合约的关键操作（锁定、释放、仲裁、费率设置、结算）均需 <code>owner</code> 权限，只有平台管理员地址可以调用。承兑商无法直接操作。</p>
+      <p><strong>多签钱包：</strong><span class="highlight">强烈建议主网部署时使用多签钱包</span>。将合约 owner 设为多签地址（如 Gnosis Safe TRON 版），所有关键操作需多个管理员签名，极大提升资金安全性。</p>
+      <p>⚠️ <strong>测试阶段使用单签即可</strong>，上主网前务必切换为多签。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">8</span>
+      两种代理分润模式如何实现？
+    </div>
+    <div class="qa-a">
+      <p><strong>方案设计：</strong></p>
+      <table>
+        <tr><th>代理类型</th><th>规则</th><th>实现方式</th></tr>
+        <tr>
+          <td>总代理</td>
+          <td>推广所有人（含裂变）都拿分润</td>
+          <td>数据库存储完整推荐链路，后台报表统计，<strong>线下兑付</strong></td>
+        </tr>
+        <tr>
+          <td>一级代理</td>
+          <td>张三推荐李四，只拿李四的交易分润</td>
+          <td>users 表加 <code>invited_by</code> 字段，每笔订单完成时自动计算一级分润</td>
+        </tr>
+      </table>
+      <p><strong>建议优先实现一级代理</strong>（改动小、可自动结算），总代理先做统计报表。</p>
+      <p class="highlight">⚠️ 此功能需要新开发，预计需 2-3 天。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">9</span>
+      是否需要准备 Gas 费钱包和多签管理员钱包？
+    </div>
+    <div class="qa-a">
+      <p><strong>Gas 费钱包：</strong><span class="highlight">已有</span>。当前平台管理员地址 <code>TQgKfyZo...P3</code> 即是 Gas 费钱包，余额 1,450 TRX。所有合约调用的 Gas 都从这里扣。</p>
+      <p><strong>多签管理员钱包：</strong>测试阶段不需要。上主网时需要创建多签钱包并将合约 owner 转移过去。</p>
+    </div>
+  </div>
+
+  <div class="qa-item">
+    <div class="qa-q">
+      <span class="num">10</span>
+      承兑商状态改为"开启/关闭"
+    </div>
+    <div class="qa-a">
+      <p><span class="highlight">已修复。</span>管理后台承兑商状态现在正确显示：</p>
+      <table>
+        <tr><th>状态值</th><th>显示文本</th><th>操作按钮</th></tr>
+        <tr><td>0</td><td>待审核</td><td>审核通过 / 拒绝</td></tr>
+        <tr><td>1</td><td>正常（开启）</td><td>冻结</td></tr>
+        <tr><td>2</td><td>已拒绝</td><td>—</td></tr>
+        <tr><td>3</td><td>已冻结（关闭）</td><td>解冻</td></tr>
+        <tr><td>4</td><td>已注销</td><td>—</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 待确认事项 ===================== -->
+<div class="section">
+  <h2>📋 四、待确认 / 后续事项</h2>
+  <table>
+    <thead>
+      <tr><th>#</th><th>事项</th><th>状态</th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>承兑商申请功能验证</td>
+        <td><span class="badge badge-pending">待验证</span></td>
+        <td>后端接口已确认正常，需前端操作后提供具体报错</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>买卖方向独立费率</td>
+        <td><span class="badge badge-discuss">需确认</span></td>
+        <td>当前费率不区分买卖方向，如需区分需合约升级</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>代理分润功能开发</td>
+        <td><span class="badge badge-discuss">需排期</span></td>
+        <td>一级代理+总代理统计，预计 2-3 天开发</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td>多签钱包部署</td>
+        <td><span class="badge badge-discuss">主网前</span></td>
+        <td>上主网前必须切换为多签管理员</td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td>保证金退保冷却时间调整</td>
+        <td><span class="badge badge-discuss">需确认</span></td>
+        <td>当前72小时，是否调整为6小时？</td>
+      </tr>
+      <tr>
+        <td>6</td>
+        <td>匹配规则是否改为"排队制"</td>
+        <td><span class="badge badge-discuss">需确认</span></td>
+        <td>当前"价格优先+同价随机"，可改为"先到先得"</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  OXPAY 技术团队 &nbsp;|&nbsp; 2026年4月18日 &nbsp;|&nbsp; 基于 TRON Shasta 测试链
+</div>
+
+</div>
+</body>
+</html>

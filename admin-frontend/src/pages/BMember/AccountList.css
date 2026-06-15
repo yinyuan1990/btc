@@ -1,0 +1,23 @@
+/* BMember search input - standard light theme */
+.bmember-search-input input {
+  color: rgba(0, 0, 0, 0.88) !important;
+  background-color: #fff !important;
+}
+
+.bmember-search-input input::placeholder {
+  color: rgba(0, 0, 0, 0.40) !important;
+}
+
+.bmember-search-input .ant-input {
+  color: rgba(0, 0, 0, 0.88) !important;
+  background-color: #fff !important;
+}
+
+.bmember-search-input.ant-input-search .ant-input-group .ant-input-affix-wrapper {
+  background-color: #fff !important;
+}
+
+.bmember-search-input.ant-input-search .ant-input-group .ant-input-affix-wrapper input {
+  color: rgba(0, 0, 0, 0.88) !important;
+  background-color: #fff !important;
+}

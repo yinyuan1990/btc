@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>测试图片上传</title>
+</head>
+<body>
+    <h1>测试图片上传</h1>
+    <input type="file" id="imageInput" accept="image/*">
+    <button onclick="testUpload()">上传</button>
+    <pre id="result"></pre>
+    <div id="preview"></div>
+
+    <script>
+        async function testUpload() {
+            const fileInput = document.getElementById('imageInput');
+            const resultEl = document.getElementById('result');
+            const previewEl = document.getElementById('preview');
+            
+            if (!fileInput.files || !fileInput.files[0]) {
+                resultEl.textContent = '请选择图片';
+                return;
+            }
+            
+            const file = fileInput.files[0];
+            resultEl.textContent = '上传中...';
+            
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            try {
+                const response = await fetch('/api_upload_image.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                resultEl.textContent = JSON.stringify(data, null, 2);
+                
+                if (data.code === 0) {
+                    previewEl.innerHTML = '<img src="' + data.data.url + '" style="max-width: 500px;">';
+                }
+            } catch (error) {
+                resultEl.textContent = 'Error: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
